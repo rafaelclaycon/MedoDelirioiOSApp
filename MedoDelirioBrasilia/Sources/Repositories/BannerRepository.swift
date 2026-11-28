@@ -53,9 +53,9 @@ final class BannerRepository: BannerRepositoryProtocol {
     }
 
     /// Whether this version may show the Retrospectiva banner, set with
-    /// `POST v4/retro-banner/:password` (`{"enabled": true, "minimumVersion": "13.9"}`). The
-    /// server does the version check, so moving the minimum up needs no app update. Nil when
-    /// the request fails.
+    /// `POST v4/retro-banner` (`{"enabled": true, "minimumVersion": "13.9"}`, with the
+    /// password in `Authorization: Bearer`). The server does the version check, so moving the
+    /// minimum up needs no app update. Nil when the request fails.
     func showRetroBanner() async -> Bool? {
         var components = URLComponents(string: apiClient.serverPath + "v4/retro-banner")
         components?.queryItems = [URLQueryItem(name: "appVersion", value: currentAppVersion)]

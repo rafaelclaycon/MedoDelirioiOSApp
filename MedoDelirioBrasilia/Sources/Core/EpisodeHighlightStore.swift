@@ -8,9 +8,9 @@
 import Foundation
 
 /// The one episode the server says to dress up in the Episodes list, like the one about
-/// Lula's win, set with `POST v4/episode-highlight/:password`. Purely decorative: no
-/// highlight, a failed request or a style this version doesn't know all leave the list as
-/// it is.
+/// Lula's win, set with `POST v4/episode-highlight` (the password goes in
+/// `Authorization: Bearer`). Purely decorative: no highlight, a failed request or a style
+/// this version doesn't know all leave the list as it is.
 @Observable
 final class EpisodeHighlightStore {
 
