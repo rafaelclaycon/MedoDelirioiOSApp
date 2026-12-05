@@ -12,6 +12,7 @@ protocol BannerRepositoryProtocol {
     func dynamicBanner() async -> DynamicBannerData?
     func showAnniversaryBanner() async -> Bool
     func showRetroBanner() async -> Bool?
+    func followTheMoneyCampaign() async -> FollowTheMoneyCampaign?
 }
 
 final class BannerRepository: BannerRepositoryProtocol {
@@ -65,6 +66,25 @@ final class BannerRepository: BannerRepositoryProtocol {
             return response.show
         } catch {
             print("Unable to check for the Retro Banner: \(error.localizedDescription)")
+            return nil
+        }
+    }
+}
+
+extension BannerRepository {
+
+    /// Whether this version shows the "Siga o dinheiro" banner and where its donate button
+    /// goes, set with `POST v4/follow-the-money/settings` (`{"enabled": true,
+    /// "minimumVersion": "14.2", "donationURL": "https://…", "donationOrganization": "ANTRA"}`,
+    /// with the password in `Authorization: Bearer`). Nil when the request fails.
+    func followTheMoneyCampaign() async -> FollowTheMoneyCampaign? {
+        var components = URLComponents(string: apiClient.serverPath + "v4/follow-the-money")
+        components?.queryItems = [URLQueryItem(name: "appVersion", value: currentAppVersion)]
+        guard let url = components?.url else { return nil }
+        do {
+            return try await apiClient.get(from: url)
+        } catch {
+            print("Unable to check for the Follow the Money banner: \(error.localizedDescription)")
             return nil
         }
     }

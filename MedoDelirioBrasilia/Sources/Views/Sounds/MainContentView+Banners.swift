@@ -32,6 +32,12 @@ extension MainContentView {
         /// Offered to people who have never played an episode. Nil hides the card.
         @State private var invitedEpisode: PodcastEpisode?
         private let episodeInvitation = EpisodeInvitation()
+        /// Nil until the server answers, and when it fails.
+        @State private var followTheMoneyCampaign: FollowTheMoneyCampaign?
+        @AppStorage("hasDismissedFollowTheMoneyBanner") private var hasDismissedFollowTheMoneyBanner = false
+        @State private var showFollowTheMoney = false
+        /// Dev Options' switch: shows the banner whatever the server or an earlier dismissal say.
+        @AppStorage(FeatureFlag.followTheMoney.rawValue) private var isFollowTheMoneyForced = false
 
         @Environment(\.scenePhase) private var scenePhase
         @Environment(EpisodeHighlightStore.self) private var highlightStore
@@ -62,6 +68,30 @@ extension MainContentView {
                     .padding(.bottom, .spacing(.xSmall))
                     .onAppear {
                         sendRetroImpressionIfNeeded()
+                    }
+                }
+
+                if let followTheMoneyCampaign = visibleFollowTheMoneyCampaign {
+                    FollowTheMoneyBannerView(
+                        openAction: {
+                            showFollowTheMoney = true
+                            sendFollowTheMoneyAnalytics("didOpenFromBanner")
+                        },
+                        dismissAction: {
+                            withAnimation {
+                                hasDismissedFollowTheMoneyBanner = true
+                                isFollowTheMoneyForced = false
+                            }
+                            sendFollowTheMoneyAnalytics("didDismissBanner")
+                        }
+                    )
+                    .padding(.top, .spacing(.xxxSmall))
+                    .padding(.bottom, .spacing(.xSmall))
+                    .onAppear {
+                        sendFollowTheMoneyImpressionIfNeeded()
+                    }
+                    .sheet(isPresented: $showFollowTheMoney) {
+                        FollowTheMoneyView(campaign: followTheMoneyCampaign)
                     }
                 }
 
@@ -142,6 +172,9 @@ extension MainContentView {
                     await updateRetroBanner()
                 }
                 Task {
+                    await updateFollowTheMoneyBanner()
+                }
+                Task {
                     // Only Episodes loads it otherwise, and these people haven't been there.
                     await highlightStore.loadIfNeeded()
                     updateEpisodeInvitation()
@@ -157,6 +190,9 @@ extension MainContentView {
                     // Turned on on the server while the app sat in the background.
                     Task {
                         await updateRetroBanner()
+                    }
+                    Task {
+                        await updateFollowTheMoneyBanner()
                     }
                     updateEpisodeInvitation()
                 }
@@ -211,6 +247,43 @@ extension MainContentView {
         private func sendRetroAnalytics(_ action: String) {
             Task {
                 await AnalyticsService().send(originatingScreen: "Retro\(Self.retroYear)", action: action)
+            }
+        }
+
+        // MARK: - Siga o dinheiro
+
+        /// Forced in Dev Options, or the server allows this version and they've never closed it.
+        /// Forced with the server off, it shows without the donation ask.
+        private var visibleFollowTheMoneyCampaign: FollowTheMoneyCampaign? {
+            if isFollowTheMoneyForced {
+                return followTheMoneyCampaign
+                    ?? FollowTheMoneyCampaign(show: true, donationURL: nil, donationOrganization: nil)
+            }
+            guard let followTheMoneyCampaign, followTheMoneyCampaign.show, !hasDismissedFollowTheMoneyBanner else {
+                return nil
+            }
+            return followTheMoneyCampaign
+        }
+
+        /// Keeps the current state when the request fails.
+        private func updateFollowTheMoneyBanner() async {
+            guard let campaign = await bannerRepository.followTheMoneyCampaign() else { return }
+            followTheMoneyCampaign = campaign
+        }
+
+        /// Whether this launch already counted the banner as seen.
+        private static var hasSentFollowTheMoneyImpression = false
+
+        /// Once per launch, like the Retrospectiva banner.
+        private func sendFollowTheMoneyImpressionIfNeeded() {
+            guard !Self.hasSentFollowTheMoneyImpression else { return }
+            Self.hasSentFollowTheMoneyImpression = true
+            sendFollowTheMoneyAnalytics("didShowBanner")
+        }
+
+        private func sendFollowTheMoneyAnalytics(_ action: String) {
+            Task {
+                await AnalyticsService().send(originatingScreen: "FollowTheMoney", action: action)
             }
         }
 
