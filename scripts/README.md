@@ -144,6 +144,14 @@ is live.
 ./auto_transcribe.sh --retranscribe 73006056   # redo one episode end to end
 ```
 
+Only one run works at a time. Runs share `work/` (and the MP3 paths in it), so
+every mode except `--list-recent` takes a lock at
+`~/MedoDelirioTranscripts/.auto_transcribe.lock`. A run that finds it held prints
+the other run's PID and exits. That includes a manual `--force` or `--dry-run`
+while the scheduled run is still transcribing. A lock left by a run that was
+killed outright is taken over once its PID no longer belongs to an
+`auto_transcribe` process.
+
 After the transcript upload is verified, it generates chapters for each episode it
 just transcribed (via `chapters_from_srt.py`), regenerates `version.json`, and
 uploads both to `chapters/v1/`. That step is skipped silently when

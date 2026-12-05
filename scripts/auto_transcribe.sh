@@ -13,6 +13,10 @@
 #   ./auto_transcribe.sh --retranscribe <id>    # re-download, re-transcribe, and re-upload a specific episode
 #   ./auto_transcribe.sh --no-chapters          # transcripts only, skip chapter generation
 #
+# Only one run (of any mode but --list-recent) can work at a time: runs share
+# work/ and the MP3 paths in it, so a second run exits right away while
+# another one holds the lock.
+#
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
@@ -58,6 +62,7 @@ WHISPER_MODEL="/Users/rafaelschmitt/Projects/whisper.cpp/models/ggml-large-v3-tu
 MIRROR_DIR="/Users/rafaelschmitt/MedoDelirioTranscripts"
 WORK_DIR="${MIRROR_DIR}/work"
 LOG_DIR="${MIRROR_DIR}/logs"
+LOCK_DIR="${MIRROR_DIR}/.auto_transcribe.lock"
 MANIFEST_URL="https://api.medodelirioios.com/transcripts/v1/manifest.json"
 
 # Chapters — generated after transcripts are published, and entirely optional.
@@ -139,10 +144,45 @@ notify_success() {
     osascript -e "display notification \"$msg\" with title \"Auto Transcribe\" subtitle \"Done\"" 2>/dev/null || true
 }
 
+LOCK_HELD=false
+
 cleanup() {
+    # Only the run holding the lock may touch work/: another run may be using it.
+    [[ "$LOCK_HELD" == true ]] || return 0
     if [[ -d "$WORK_DIR" ]]; then
         rm -rf "$WORK_DIR"
     fi
+    rm -rf "$LOCK_DIR"
+}
+
+# mkdir is atomic, so it works as a lock without flock (which macOS lacks).
+# A lock left by a run that died without its EXIT trap (kill -9, power loss)
+# is taken over once its PID no longer belongs to an auto_transcribe process.
+acquire_lock() {
+    mkdir -p "$MIRROR_DIR"
+    local attempt other_pid
+    for attempt in 1 2; do
+        if mkdir "$LOCK_DIR" 2>/dev/null; then
+            echo $$ > "${LOCK_DIR}/pid"
+            LOCK_HELD=true
+            trap cleanup EXIT
+            return 0
+        fi
+        other_pid=$(cat "${LOCK_DIR}/pid" 2>/dev/null || true)
+        if [[ -z "$other_pid" ]]; then
+            # The holder may be between mkdir and writing its PID. Only an
+            # empty lock older than a minute counts as abandoned.
+            if [[ -z "$(find "$LOCK_DIR" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
+                break
+            fi
+        elif ps -p "$other_pid" -o command= 2>/dev/null | grep -q auto_transcribe; then
+            break
+        fi
+        echo "Removing stale lock (PID ${other_pid:-unknown} is gone)."
+        rm -rf "$LOCK_DIR"
+    done
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] Another auto_transcribe run (PID ${other_pid:-unknown}) is in progress. Exiting."
+    exit 0
 }
 
 # ---------------------------------------------------------------------------
@@ -357,6 +397,9 @@ if [[ "$LIST_RECENT" == true ]]; then
     exit 0
 fi
 
+# Every mode below uses work/, so it needs the lock (installs the cleanup trap).
+acquire_lock
+
 # ---------------------------------------------------------------------------
 # --retranscribe: re-process a single episode by ID
 # ---------------------------------------------------------------------------
@@ -378,7 +421,6 @@ if [[ -n "$RETRANSCRIBE_ID" ]]; then
     log "Found: $TITLE"
     log "Audio: $AUDIO_URL"
 
-    trap cleanup EXIT
     mkdir -p "${WORK_DIR}/audio" "${WORK_DIR}/srt" "${WORK_DIR}/fixed"
 
     SAFE_TITLE=$(echo "$TITLE" | tr '[:upper:]' '[:lower:]' | sed 's/\./-/g' | tr -cs 'a-z0-9 -' ' ' | tr ' ' '-' | sed 's/--*/-/g; s/^-//; s/-$//' | awk '{n=split($0,a,"-"); s=""; for(i=1;i<=n && i<=10;i++) s=s (i>1?"-":"") a[i]; print s}')
@@ -468,8 +510,6 @@ fi
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-trap cleanup EXIT
-
 mkdir -p "$MIRROR_DIR" "$LOG_DIR"
 LOG_FILE="${LOG_DIR}/run_$(date '+%Y%m%d_%H%M%S').log"
 exec > >(tee -a "$LOG_FILE") 2>&1
