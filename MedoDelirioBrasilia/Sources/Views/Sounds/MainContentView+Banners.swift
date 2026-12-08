@@ -34,10 +34,11 @@ extension MainContentView {
         private let episodeInvitation = EpisodeInvitation()
         /// Nil until the server answers, and when it fails.
         @State private var followTheMoneyCampaign: FollowTheMoneyCampaign?
-        @AppStorage("hasDismissedFollowTheMoneyBanner") private var hasDismissedFollowTheMoneyBanner = false
         @State private var showFollowTheMoney = false
-        /// Dev Options' switch: shows the banner whatever the server or an earlier dismissal say.
-        @AppStorage(FeatureFlag.followTheMoney.rawValue) private var isFollowTheMoneyForced = false
+        /// Dev Options' switch. Off, which is how it ships, the banner never shows.
+        @AppStorage(FeatureFlag.followTheMoney.rawValue) private var isFollowTheMoneyEnabled = false
+        /// Closed in this session. Not remembered while the campaign is behind the flag.
+        @State private var isFollowTheMoneyBannerClosed = false
 
         @Environment(\.scenePhase) private var scenePhase
         @Environment(EpisodeHighlightStore.self) private var highlightStore
@@ -79,8 +80,7 @@ extension MainContentView {
                         },
                         dismissAction: {
                             withAnimation {
-                                hasDismissedFollowTheMoneyBanner = true
-                                isFollowTheMoneyForced = false
+                                isFollowTheMoneyBannerClosed = true
                             }
                             sendFollowTheMoneyAnalytics("didDismissBanner")
                         }
@@ -252,21 +252,19 @@ extension MainContentView {
 
         // MARK: - Siga o dinheiro
 
-        /// Forced in Dev Options, or the server allows this version and they've never closed it.
-        /// Forced with the server off, it shows without the donation ask.
+        /// Behind the Dev Options flag while the campaign is being written: off, nobody sees it,
+        /// whatever the server says. On, it shows even with the server off, then without the
+        /// donation ask. To launch, drop the flag, go by the server's `show` and remember the
+        /// dismissal for good.
         private var visibleFollowTheMoneyCampaign: FollowTheMoneyCampaign? {
-            if isFollowTheMoneyForced {
-                return followTheMoneyCampaign
-                    ?? FollowTheMoneyCampaign(show: true, donationURL: nil, donationOrganization: nil)
-            }
-            guard let followTheMoneyCampaign, followTheMoneyCampaign.show, !hasDismissedFollowTheMoneyBanner else {
-                return nil
-            }
+            guard isFollowTheMoneyEnabled, !isFollowTheMoneyBannerClosed else { return nil }
             return followTheMoneyCampaign
+                ?? FollowTheMoneyCampaign(show: true, donationURL: nil, donationOrganization: nil)
         }
 
-        /// Keeps the current state when the request fails.
+        /// Keeps the current state when the request fails. Not asked while the flag is off.
         private func updateFollowTheMoneyBanner() async {
+            guard isFollowTheMoneyEnabled else { return }
             guard let campaign = await bannerRepository.followTheMoneyCampaign() else { return }
             followTheMoneyCampaign = campaign
         }

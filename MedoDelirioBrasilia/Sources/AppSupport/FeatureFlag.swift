@@ -36,7 +36,7 @@ enum FeatureFlag: String, CaseIterable {
         case .alwaysShowEpisodeInvitation:
             return "Mostra o convite para ouvir um episódio em Vírgulas, Suas Tendências e Seu Mês mesmo para quem já ouviu ou fechou o card."
         case .followTheMoney:
-            return "Mostra o banner da campanha Siga o Dinheiro em Vírgulas mesmo com o servidor desligado ou depois de fechado."
+            return "Mostra o banner da campanha Siga o Dinheiro em Vírgulas. Desligada, o banner não aparece para ninguém."
         }
     }
 
