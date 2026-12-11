@@ -12,6 +12,7 @@ struct EpisodesSettingsView: View {
     @AppStorage(ChapterPreferences.hiddenKey) private var chaptersHidden: Bool = false
     @AppStorage(TranscriptPreferences.disabledKey) private var transcriptsDisabled: Bool = false
     @Environment(TranscriptDownloadService.self) private var transcriptDownloadService
+    @Environment(EpisodeSummaryStore.self) private var summaryStore
     /// Synced from `chapters/v1/version.json`; the default covers a fresh install
     /// that hasn't synced yet.
     @AppStorage(ChapterPreferences.coverageStartKey)
@@ -47,6 +48,10 @@ struct EpisodesSettingsView: View {
             }
 
             chaptersSection
+
+            if summaryStore.hasSummaries {
+                SummariesSettingsSection(summaryStore: summaryStore)
+            }
 
             transcriptsSection
 
@@ -183,6 +188,24 @@ struct EpisodesSettingsView: View {
     }
 }
 
+// MARK: - Summaries
+
+private struct SummariesSettingsSection: View {
+
+    @Bindable var summaryStore: EpisodeSummaryStore
+
+    var body: some View {
+        Section {
+            Text("Resumos contam em poucas linhas o que tem em cada episódio, no lugar da descrição original, que continua disponível nos detalhes. Eles são gerados por IA a partir das transcrições e podem conter erros.")
+                .font(.callout)
+
+            Toggle("Mostrar resumos", isOn: $summaryStore.isEnabled)
+        } header: {
+            Text("Resumos")
+        }
+    }
+}
+
 // MARK: - Preview
 
 #Preview {
@@ -190,4 +213,5 @@ struct EpisodesSettingsView: View {
         EpisodesSettingsView()
     }
     .environment(TranscriptDownloadService())
+    .environment(EpisodeSummaryStore())
 }

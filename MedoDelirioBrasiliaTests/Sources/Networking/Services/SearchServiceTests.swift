@@ -184,4 +184,26 @@ struct SearchServiceTests {
 
         #expect(results.reactionsMatchingTitle?.isEmpty == true)
     }
+
+    @Test("Episodes are found by their summary, and by their description when there is no summary match")
+    func test_episodesAreFoundBySummary() async throws {
+        let database = FakeLocalDatabase()
+        database.podcastEpisodes = [.mockYesterday, .mockLastWeek, .mockOld]
+        let service = SearchService(
+            contentRepository: FakeContentRepository(),
+            authorService: FakeAuthorService(),
+            appMemory: FakeAppPersistentMemory(),
+            userFolderRepository: FakeUserFolderRepository(),
+            userSettings: FakeUserSettings(),
+            reactionRepository: FakeReactionRepository(),
+            database: database,
+            episodeSummary: { $0 == PodcastEpisode.mockOld.id ? "STF valida a lei da dosimetria." : nil }
+        )
+
+        let bySummary = service.results(matching: "Dosimetria", mode: .episodios)
+        let byDescription = service.results(matching: "câmbio", mode: .episodios)
+
+        #expect(bySummary.episodesMatchingDescription?.map(\.id) == [PodcastEpisode.mockOld.id])
+        #expect(byDescription.episodesMatchingDescription?.map(\.id) == [PodcastEpisode.mockLastWeek.id])
+    }
 }

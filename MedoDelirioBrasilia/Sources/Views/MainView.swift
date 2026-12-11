@@ -73,6 +73,7 @@ struct MainView: View {
     @State private var episodeListenStore = EpisodeListenStore()
     @State private var episodesBadgeStore = EpisodesBadgeStore()
     @State private var episodePopularityStore = EpisodePopularityStore()
+    @State private var episodeSummaryStore: EpisodeSummaryStore
     @State private var episodeHighlightStore = EpisodeHighlightStore()
     /// Created on first appear, since it needs the stores above.
     @State private var cloudStateSync: CloudStateSync?
@@ -122,6 +123,9 @@ struct MainView: View {
         self._contentRepository = State(initialValue: contentRepository)
         self._sidebarFoldersViewModel = State(initialValue: SidebarFoldersViewModel(userFolderRepository: userFolderRepository))
 
+        let episodeSummaryStore = EpisodeSummaryStore()
+        self._episodeSummaryStore = State(initialValue: episodeSummaryStore)
+
         self._searchService = State(initialValue:
             SearchService(
                 contentRepository: contentRepository,
@@ -129,7 +133,8 @@ struct MainView: View {
                 appMemory: AppPersistentMemory.shared,
                 userFolderRepository: userFolderRepository,
                 userSettings: UserSettings(),
-                reactionRepository: ReactionRepository()
+                reactionRepository: ReactionRepository(),
+                episodeSummary: { episodeSummaryStore.summary(for: $0) }
             )
         )
     }
@@ -275,6 +280,7 @@ struct MainView: View {
         .environment(episodeListenStore)
         .environment(episodesBadgeStore)
         .environment(episodePopularityStore)
+        .environment(episodeSummaryStore)
         .environment(episodeHighlightStore)
         .environment(profileStore)
         // Siri Suggestions. Attached here, on the shared ancestor, so they fire on
@@ -399,6 +405,14 @@ struct MainView: View {
                 await chapterDownloadService.syncIfNeeded()
             }
         }
+        .task {
+            await episodeSummaryStore.load()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ChapterDownloadService.chaptersDidUpdate)) { _ in
+            Task {
+                await episodeSummaryStore.load()
+            }
+        }
         .onChange(of: scenePhase) { _, newPhase in
             episodePlayer.setSceneActive(newPhase == .active)
             // Coming back picks up what other devices changed meanwhile (and anything
@@ -440,6 +454,7 @@ struct MainView: View {
                     .environment(settingsHelper)
                     .environment(transcriptDownloadService)
                     .environment(episodePopularityStore)
+                    .environment(episodeSummaryStore)
 
             case .onboarding:
                 OnboardingView()
@@ -465,6 +480,7 @@ struct MainView: View {
                 .environment(settingsHelper)
                 .environment(transcriptDownloadService)
                 .environment(episodePopularityStore)
+                .environment(episodeSummaryStore)
         }
         .sheet(isPresented: $isShowingSupportSheet) {
             StandaloneSupportView()
@@ -475,6 +491,7 @@ struct MainView: View {
         .sheetOrFullScreenCover(isPresented: $showNowPlaying, fullScreen: presentsNowPlayingFullScreen) {
             NowPlayingView(isFullScreen: presentsNowPlayingFullScreen)
                 .environment(episodePlayer)
+                .environment(episodeSummaryStore)
                 .environment(episodeBookmarkStore)
                 .environment(transcriptDownloadService)
                 .environment(episodeFavoritesStore)

@@ -888,21 +888,28 @@ extension SearchResultsView {
         let episode: PodcastEpisode
         let highlight: String
 
+        /// Optional so screens and previews that don't provide one still work.
+        @Environment(EpisodeSummaryStore.self) private var summaryStore: EpisodeSummaryStore?
+
         private let contextRadius = 40
 
         private var text: AttributedString {
-            let description = episode.plainTextDescription ?? ""
-
             let normalizedHighlight = highlight
                 .folding(options: .diacriticInsensitive, locale: .current)
                 .replacingOccurrences(of: "[^a-zA-Z0-9 ]", with: "", options: .regularExpression)
 
-            guard let matchRange = description.range(
-                of: normalizedHighlight,
-                options: [.caseInsensitive, .diacriticInsensitive]
-            ) else {
-                return AttributedString(description)
+            // Quote whichever text has the match, the summary first.
+            let candidates = [summaryStore?.summary(for: episode.id), episode.plainTextDescription].compactMap { $0 }
+            let match = candidates.lazy.compactMap { candidate in
+                candidate.range(of: normalizedHighlight, options: [.caseInsensitive, .diacriticInsensitive])
+                    .map { (text: candidate, range: $0) }
+            }.first
+
+            guard let match else {
+                return AttributedString(candidates.first ?? "")
             }
+            let description = match.text
+            let matchRange = match.range
 
             let matchStartOffset = description.distance(from: description.startIndex, to: matchRange.lowerBound)
             let matchEndOffset = description.distance(from: description.startIndex, to: matchRange.upperBound)

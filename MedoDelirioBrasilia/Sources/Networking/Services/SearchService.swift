@@ -34,6 +34,8 @@ final class SearchService: SearchServiceProtocol {
     private let userSettings: UserSettingsProtocol
     private let reactionRepository: ReactionRepositoryProtocol
     private let database: LocalDatabaseProtocol
+    /// The AI-generated summary of an episode, by id, if it has one.
+    private let episodeSummary: @MainActor (String) -> String?
 
     private var searches: [String] = []
     private(set) var reactionsState: LoadingState<[Reaction]> = .loading
@@ -62,7 +64,8 @@ final class SearchService: SearchServiceProtocol {
         userFolderRepository: UserFolderRepositoryProtocol,
         userSettings: UserSettingsProtocol,
         reactionRepository: ReactionRepositoryProtocol,
-        database: LocalDatabaseProtocol = LocalDatabase.shared
+        database: LocalDatabaseProtocol = LocalDatabase.shared,
+        episodeSummary: @escaping @MainActor (String) -> String? = { _ in nil }
     ) {
         self.contentRepository = contentRepository
         self.authorService = authorService
@@ -71,6 +74,7 @@ final class SearchService: SearchServiceProtocol {
         self.userSettings = userSettings
         self.reactionRepository = reactionRepository
         self.database = database
+        self.episodeSummary = episodeSummary
         self.searches = appMemory.recentSearches() ?? []
 
         transcriptObserver = NotificationCenter.default.addObserver(
@@ -124,7 +128,11 @@ final class SearchService: SearchServiceProtocol {
         case .episodios:
             let titleMatched = episodes(matchingTitle: searchString)
             let titleIds = Set(titleMatched?.map(\.id) ?? [])
-            let descMatched = episodes(matchingDescription: searchString, excludingIds: titleIds)
+            let descMatched = episodes(
+                matchingDescription: searchString,
+                excludingIds: titleIds,
+                includingSummaries: true
+            )
             return SearchResults(
                 episodesMatchingTitle: titleMatched,
                 episodesMatchingDescription: descMatched
@@ -150,7 +158,13 @@ final class SearchService: SearchServiceProtocol {
 
         let titleMatched = episodes(matchingTitle: searchString)
         let titleIds = Set(titleMatched?.map(\.id) ?? [])
-        let descMatched = episodes(matchingDescription: searchString, excludingIds: titleIds)
+        // A summary match stays in: summaries mention what the episode spends its time on,
+        // so leaving it out would hide the exact moments where that's discussed.
+        let descMatched = episodes(
+            matchingDescription: searchString,
+            excludingIds: titleIds,
+            includingSummaries: false
+        )
         let descIds = Set(descMatched?.map(\.id) ?? [])
         let excludingIds = titleIds.union(descIds)
 
@@ -369,12 +383,23 @@ extension SearchService {
             .sorted { $0.pubDate > $1.pubDate }
     }
 
-    private func episodes(matchingDescription description: String, excludingIds: Set<String>) -> [PodcastEpisode]? {
+    private func episodes(
+        matchingDescription description: String,
+        excludingIds: Set<String>,
+        includingSummaries: Bool
+    ) -> [PodcastEpisode]? {
         let allEpisodes = loadEpisodesIfNeeded()
         let normalizedSearch = description.normalizedForSearch()
         return allEpisodes
             .filter { !excludingIds.contains($0.id) }
-            .filter { ($0.description ?? "").normalizedForSearch().contains(normalizedSearch) }
+            .filter { episode in
+                if includingSummaries,
+                   let summary = episodeSummary(episode.id),
+                   summary.normalizedForSearch().contains(normalizedSearch) {
+                    return true
+                }
+                return (episode.description ?? "").normalizedForSearch().contains(normalizedSearch)
+            }
             .sorted { $0.pubDate > $1.pubDate }
     }
 

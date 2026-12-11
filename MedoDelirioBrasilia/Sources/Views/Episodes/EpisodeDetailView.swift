@@ -228,11 +228,7 @@ struct EpisodeDetailView: View {
 
             Divider()
 
-            if let attributedDescription = episode.descriptionAttributedString {
-                Text(attributedDescription)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            EpisodeDescriptionView(episode: episode)
 
             if includesTrailingSections {
                 chaptersSection

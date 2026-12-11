@@ -44,11 +44,7 @@ struct NowPlayingDetailsCanvas: View {
 
                 Divider()
 
-                if let attributedDescription = episode.descriptionAttributedString {
-                    Text(attributedDescription)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+                EpisodeDescriptionView(episode: episode)
             }
             .padding(.bottom, .spacing(.xLarge))
         }
@@ -64,5 +60,6 @@ struct NowPlayingDetailsCanvas: View {
 
     return NowPlayingDetailsCanvas()
         .environment(player)
+        .environment(EpisodeSummaryStore())
         .padding()
 }

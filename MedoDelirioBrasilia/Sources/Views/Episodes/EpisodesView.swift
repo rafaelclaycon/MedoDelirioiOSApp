@@ -16,6 +16,7 @@ struct EpisodesView: View {
     @Environment(EpisodeBookmarkStore.self) private var bookmarkStore
     @Environment(EpisodesBadgeStore.self) private var badgeStore
     @Environment(EpisodePopularityStore.self) private var popularityStore
+    @Environment(EpisodeSummaryStore.self) private var summaryStore
     @Environment(EpisodeHighlightStore.self) private var highlightStore
     @Environment(TranscriptDownloadService.self) private var transcriptService
     @Environment(\.push) private var push
@@ -254,6 +255,7 @@ struct EpisodesView: View {
     private func episodeRow(for episode: PodcastEpisode) -> some View {
         EpisodeRow(
             episode: episode,
+            summary: summaryStore.summary(for: episode.id),
             isFavorite: favoritesStore.isFavorite(episode.id),
             bookmarkCount: bookmarkStore.bookmarks(for: episode.id).count,
             progress: progressStore.progress(for: episode.id),
@@ -399,6 +401,8 @@ extension EpisodesView {
     struct EpisodeRow: View {
 
         let episode: PodcastEpisode
+        /// Shown instead of the episode's description, when there is one.
+        var summary: String?
         let isFavorite: Bool
         let bookmarkCount: Int
         let progress: EpisodeProgressStore.EpisodeProgress?
@@ -411,6 +415,16 @@ extension EpisodesView {
         private var hasProgress: Bool {
             guard let progress else { return false }
             return progress.currentTime > 0 && progress.duration > 0
+        }
+
+        private var blurb: String? {
+            if let summary { return summary }
+
+            return episode.plainTextDescription?
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
         }
 
         var body: some View {
@@ -448,13 +462,8 @@ extension EpisodesView {
                         .fontDesign(.serif)
                         .lineLimit(2)
 
-                    if let plainText = episode.plainTextDescription {
-                        let compressed = plainText
-                            .components(separatedBy: .newlines)
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
-                            .joined(separator: " ")
-                        Text(compressed)
+                    if let blurb {
+                        Text(blurb)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
@@ -605,6 +614,7 @@ private extension View {
     .environment(EpisodeBookmarkStore())
     .environment(EpisodesBadgeStore())
     .environment(EpisodePopularityStore())
+    .environment(EpisodeSummaryStore())
     .environment(EpisodeHighlightStore())
     .environment(TranscriptDownloadService())
 }
