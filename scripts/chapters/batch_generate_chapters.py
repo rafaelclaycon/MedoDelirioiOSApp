@@ -22,6 +22,9 @@ Usage:
     # Later — poll and merge
     ./batch_generate_chapters.py fetch
 
+    # Same two phases for episode summaries (episodes must have chapters already)
+    ./batch_generate_chapters.py submit --summaries --last 50 --dry-run
+
 Filters combine as an intersection: `--since 2026-01-01 --last 20` means the 20
 most recent episodes published on or after that date.
 """
@@ -35,6 +38,8 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+import summary_from_srt
 
 MODEL = "claude-opus-5"
 API_BASE = "https://api.medodelirioios.com/"
@@ -53,6 +58,13 @@ OUTPUT_TOKENS_PER_EPISODE = 5000
 PRICE_IN_PER_MTOK = 5.0
 PRICE_OUT_PER_MTOK = 25.0
 BATCH_DISCOUNT = 0.5
+
+# Same, for --summaries, where the transcript goes as plain text. Derived from
+# five measured episodes; prices are for summary_from_srt.MODEL (Opus 5.5).
+SUMMARY_CHARS_PER_TOKEN = 2.3
+SUMMARY_OUTPUT_TOKENS = 1000
+SUMMARY_PRICE_IN_PER_MTOK = 4.0
+SUMMARY_PRICE_OUT_PER_MTOK = 20.0
 
 INSTRUCTIONS = """\
 Você recebe a transcrição de um episódio do podcast Medo e Delírio em Brasília, \
@@ -262,6 +274,10 @@ def resolve(
 def submit(args: argparse.Namespace) -> None:
     target = args.chapters
     document = load_chapters(target)
+    if args.model is None:
+        args.model = summary_from_srt.MODEL if args.summaries else MODEL
+    if args.summaries and not document["episodes"]:
+        raise SystemExit(f"{target} has no episodes; summaries need chapters first")
 
     episodes = select_episodes(args.since, args.last)
     if not episodes:
@@ -270,15 +286,19 @@ def submit(args: argparse.Namespace) -> None:
     pending = []
     skipped = 0
     for episode_id, published, title in episodes:
-        if already_done(document, episode_id) and not args.force:
+        if args.summaries:
+            if summary_from_srt.skip_reason(document, episode_id, title, args.force):
+                skipped += 1
+                continue
+        elif already_done(document, episode_id) and not args.force:
             skipped += 1
             continue
-        if is_manual(document, episode_id):
+        elif is_manual(document, episode_id):
             skipped += 1
             continue
         pending.append((episode_id, published, title))
 
-    print(f"{len(episodes)} episode(s) matched, {skipped} already done, {len(pending)} to generate")
+    print(f"{len(episodes)} episode(s) matched, {skipped} skipped, {len(pending)} to generate")
     if not pending:
         return
 
@@ -289,31 +309,38 @@ def submit(args: argparse.Namespace) -> None:
         if not cues:
             print(f"  skipping {episode_id}: no cues parsed", file=sys.stderr)
             continue
-        prompt = build_prompt(cues)
-        total_chars += len(prompt)
-        requests_payload.append(
-            {
-                "custom_id": episode_id,
-                "params": {
-                    "model": args.model,
-                    "max_tokens": 16000,
-                    "system": INSTRUCTIONS,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "output_config": {
-                        "format": {"type": "json_schema", "schema": CHAPTER_SCHEMA}
-                    },
+        if args.summaries:
+            prompt = summary_from_srt.build_text(cues)
+            params = summary_from_srt.request_params(prompt, args.model)
+        else:
+            prompt = build_prompt(cues)
+            params = {
+                "model": args.model,
+                "max_tokens": 16000,
+                "system": INSTRUCTIONS,
+                "messages": [{"role": "user", "content": prompt}],
+                "output_config": {
+                    "format": {"type": "json_schema", "schema": CHAPTER_SCHEMA}
                 },
             }
-        )
+        total_chars += len(prompt)
+        requests_payload.append({"custom_id": episode_id, "params": params})
         print(f"  {episode_id}  {published[:10]}  {len(cues):>5} cues  {title[:48]}")
 
     if not requests_payload:
         raise SystemExit("nothing to submit")
 
-    input_tokens = total_chars / CHARS_PER_TOKEN
-    output_tokens = OUTPUT_TOKENS_PER_EPISODE * len(requests_payload)
+    if args.summaries:
+        chars_per_token, output_per_episode = SUMMARY_CHARS_PER_TOKEN, SUMMARY_OUTPUT_TOKENS
+        price_in, price_out = SUMMARY_PRICE_IN_PER_MTOK, SUMMARY_PRICE_OUT_PER_MTOK
+    else:
+        chars_per_token, output_per_episode = CHARS_PER_TOKEN, OUTPUT_TOKENS_PER_EPISODE
+        price_in, price_out = PRICE_IN_PER_MTOK, PRICE_OUT_PER_MTOK
+
+    input_tokens = total_chars / chars_per_token
+    output_tokens = output_per_episode * len(requests_payload)
     cost = (
-        input_tokens / 1e6 * PRICE_IN_PER_MTOK + output_tokens / 1e6 * PRICE_OUT_PER_MTOK
+        input_tokens / 1e6 * price_in + output_tokens / 1e6 * price_out
     ) * BATCH_DISCOUNT
 
     payload_bytes = len(json.dumps(requests_payload).encode())
@@ -349,6 +376,7 @@ def submit(args: argparse.Namespace) -> None:
         json.dumps(
             {
                 "batch_id": batch.id,
+                "kind": "summaries" if args.summaries else "chapters",
                 "model": args.model,
                 "submitted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "episode_ids": [r["custom_id"] for r in requests_payload],
@@ -372,6 +400,8 @@ def fetch(args: argparse.Namespace) -> None:
 
     state = json.loads(args.state.read_text(encoding="utf-8"))
     batch_id = state["batch_id"]
+    # State files from before summaries existed have no "kind".
+    summaries = state.get("kind") == "summaries"
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise SystemExit("ANTHROPIC_API_KEY is not set")
@@ -427,6 +457,28 @@ def fetch(args: argparse.Namespace) -> None:
                 continue
 
             message = result.result.message
+
+            if summaries:
+                # Checked again here: the file may have changed since submit.
+                entry = document["episodes"].get(episode_id)
+                if entry is None:
+                    failures.append(f"{episode_id}: no chapters to attach a summary to")
+                    continue
+                if entry.get("summary", {}).get("source") == "manual":
+                    failures.append(f"{episode_id}: summary marked manual, left untouched")
+                    continue
+                try:
+                    summary = summary_from_srt.extract_summary(message)
+                except ValueError as error:
+                    failures.append(f"{episode_id}: {error}")
+                    continue
+                summary_from_srt.set_summary(
+                    document, episode_id, summary, state["model"]
+                )
+                written += 1
+                print(f"  {episode_id}: {summary}")
+                continue
+
             if message.stop_reason == "refusal":
                 failures.append(f"{episode_id}: refused")
                 continue
@@ -458,12 +510,17 @@ def fetch(args: argparse.Namespace) -> None:
                 failures.append(f"{episode_id}: marked manual, left untouched")
                 continue
 
-            document["episodes"][episode_id] = {
+            entry = {
                 "source": "api",
                 "modelVersion": state["model"],
                 "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "chapters": chapters,
             }
+            # Redoing chapters must not throw away a summary already paid for.
+            previous = document["episodes"].get(episode_id) or {}
+            if "summary" in previous:
+                entry["summary"] = previous["summary"]
+            document["episodes"][episode_id] = entry
             written += 1
             print(f"  {episode_id}: {len(chapters)} chapters")
     except anthropic.APIStatusError as error:
@@ -472,9 +529,7 @@ def fetch(args: argparse.Namespace) -> None:
     except KeyboardInterrupt:
         interrupted = "interrupted"
 
-    target.write_text(
-        json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    summary_from_srt.write_atomically(target, document)
 
     print(f"\n{written} episode(s) written to {target} ({len(document['episodes'])} total)")
 
@@ -515,11 +570,20 @@ def main() -> None:
     shared(submit_parser)
     submit_parser.add_argument("--since", help="Only episodes published on/after YYYY-MM-DD")
     submit_parser.add_argument("--last", type=int, help="Only the N most recent episodes")
-    submit_parser.add_argument("--model", default=MODEL)
+    submit_parser.add_argument(
+        "--summaries",
+        action="store_true",
+        help="Generate episode summaries instead of chapters",
+    )
+    submit_parser.add_argument(
+        "--model",
+        default=None,
+        help=f"Default: {MODEL}, or {summary_from_srt.MODEL} with --summaries",
+    )
     submit_parser.add_argument(
         "--force",
         action="store_true",
-        help="Regenerate episodes already in chapters.json (never overrides source=manual)",
+        help="Regenerate what's already in chapters.json (never overrides source=manual)",
     )
     submit_parser.add_argument(
         "--dry-run",

@@ -21,6 +21,8 @@ If you are picking this project up from someone else, read *The two pipelines* a
                     │                                              │
                     │   then, per new episode:                     │
                     │   chapters_from_srt.py ──────► Claude API    │
+                    │   summary_from_srt.py ───────► Claude API    │
+                    │     (only if SUMMARIES_ENABLED)              │
                     │   generate_chapters_version.py → version.json│
                     │   SFTP → chapters/v1/                        │
                     └──────────────────────────────────────────────┘
@@ -139,7 +141,7 @@ is live.
 ./auto_transcribe.sh                     # normal run (respects the time window)
 ./auto_transcribe.sh --dry-run           # detect new episodes, process nothing
 ./auto_transcribe.sh --force             # run now, ignoring the time window
-./auto_transcribe.sh --no-chapters       # transcripts only, skip chapter generation
+./auto_transcribe.sh --no-chapters       # transcripts only, skip chapters and summaries
 ./auto_transcribe.sh --list-recent 10    # print the 10 most recent episode IDs
 ./auto_transcribe.sh --retranscribe 73006056   # redo one episode end to end
 ```
@@ -165,6 +167,12 @@ and notifies once; a single episode failing logs and moves on; a `chapters.json`
 that fails validation is *not* uploaded (a bad file would break chapters for every
 user at once, since there's only one). The final log line reports what happened,
 e.g. `Chapters: 2 generated and uploaded` or `Chapters: none (out of credit)`.
+
+**Episode summaries are off by default**, because each one is a second paid API
+call. With `SUMMARIES_ENABLED="true"` in `.env`, the same step also runs
+`summary_from_srt.py` for each new episode, after all the chapters so those get
+first call on the remaining credit. A summary that fails never holds back the
+chapters, and `--no-chapters` skips both.
 
 **It only runs between 6 PM and 8 AM.** Outside that window a normal run exits
 silently. Transcription pegs the CPU for a long time, so it's kept to hours when
@@ -264,7 +272,8 @@ Selection flags, which combine as an intersection:
 | `--since YYYY-MM-DD` | Only episodes published on or after this date |
 | `--last N` | Only the N most recent episodes |
 | `--force` | Regenerate episodes already present (never touches `source: "manual"`) |
-| `--model` | Defaults to `claude-opus-5` |
+| `--summaries` | Generate episode summaries instead of chapters (see `summary_from_srt.py`) |
+| `--model` | Defaults to `claude-opus-5`, or `claude-opus-5-5` with `--summaries` |
 | `--chapters` | Path to `chapters.json` (default: `./chapters.json`) |
 | `--srt-dir` | Where to read/cache `.srt` files (default: `./srt-cache`) |
 
@@ -304,6 +313,8 @@ to merge into. `--dry-run` parses the transcript and reports its size without
 calling the API or spending anything, and `--model` overrides the default
 `claude-opus-5`.
 
+Re-doing an episode's chapters keeps its summary, if it has one.
+
 Use it for a single episode, for re-doing one that came out badly, or for testing
 a prompt change before committing to a batch. It costs about **twice** the batch
 rate — roughly 25¢ per episode on Opus 5 — so anything beyond a handful of
@@ -314,6 +325,43 @@ where the batch script builds a raw JSON schema).
 
 Like the batch script, it refuses to overwrite an episode marked
 `source: "manual"`.
+
+### `summary_from_srt.py`
+
+Writes a short "what is this episode about" for **one** episode. The podcast's own
+description is mostly ads, so this is meant to take its place in the app.
+
+```bash
+python3 chapters/summary_from_srt.py 70769288.srt 70769288 chapters.json --dry-run
+python3 chapters/summary_from_srt.py 70769288.srt 70769288 chapters.json
+```
+
+The summary is stored inside the episode's entry in `chapters.json`, so it ships
+with the chapters and needs no extra file or upload:
+
+```json
+"summary": { "source": "api", "modelVersion": "…", "generatedAt": "…", "text": "…" }
+```
+
+**It spends nothing when there is nothing to do.** An episode is skipped before any
+API call if it has no chapters yet, already has a summary (`--force` redoes it), has
+one marked `source: "manual"`, or is a music episode ("MEDO, DELÍRIO E MÚSICAS"),
+whose parody lyrics would come out as if they were news. To correct a summary by
+hand, edit its `text` and set its `source` to `"manual"`.
+
+**Chapters and summaries are separate calls on purpose.** Asking for both at once
+made the model return fewer chapters in all five episodes tried.
+
+It defaults to `claude-opus-5-5` and costs an estimated 12¢ per episode. For the
+back catalogue, use the batch script at half the price:
+
+```bash
+python3 chapters/batch_generate_chapters.py submit --summaries --since 2026-01-01 \
+    --chapters ~/MedoDelirioChapters/chapters.json --srt-dir ~/MedoDelirioTranscripts --dry-run
+```
+
+Drop `--dry-run` to actually submit (estimated $7 for all of 2026), then run `fetch`
+with the same `--chapters` and `--srt-dir`.
 
 ### `generate_chapters_version.py`
 
@@ -327,7 +375,7 @@ python3 chapters/generate_chapters_version.py /path/to/chapters/v1 --coverage-st
 ```
 
 It **validates `chapters.json` before writing** — non-integer timestamps, empty
-titles, or an episode with no chapters all cause a non-zero exit. If it fails,
+titles, a malformed summary, or an episode with no chapters all cause a non-zero exit. If it fails,
 upload nothing: a malformed file breaks chapters for every user at once, since
 there's only one file.
 
@@ -494,7 +542,8 @@ cp .env.example .env
 | `SFTP_HOST`, `SFTP_USER`, `SFTP_PORT`, `SFTP_KEY` | Server connection |
 | `SFTP_REMOTE_DIR` | Remote `transcripts/v1/` |
 | `CHAPTERS_REMOTE_DIR` | Remote `chapters/v1/` |
-| `ANTHROPIC_API_KEY` | Chapter generation — leave empty to disable it |
+| `ANTHROPIC_API_KEY` | Chapter and summary generation — leave empty to disable both |
+| `SUMMARIES_ENABLED` | Optional. `"true"` also generates a summary for each new episode (off by default; costs extra) |
 | `CHAPTERS_PYTHON` | Python with `anthropic` and `pydantic` installed |
 | `PYTHON` | Optional. Python 3.10+ for the feed parsing and manifest steps. By default the script picks the first 3.10+ `python3`/`python3.x` on PATH |
 

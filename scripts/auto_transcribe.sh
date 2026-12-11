@@ -11,7 +11,7 @@
 #   ./auto_transcribe.sh --force                # run immediately, ignoring the time window
 #   ./auto_transcribe.sh --list-recent [N]      # list IDs of the N most recent episodes (default 10)
 #   ./auto_transcribe.sh --retranscribe <id>    # re-download, re-transcribe, and re-upload a specific episode
-#   ./auto_transcribe.sh --no-chapters          # transcripts only, skip chapter generation
+#   ./auto_transcribe.sh --no-chapters          # transcripts only, skip chapters and summaries
 #
 # Only one run (of any mode but --list-recent) can work at a time: runs share
 # work/ and the MP3 paths in it, so a second run exits right away while
@@ -77,6 +77,8 @@ CHAPTERS_VERSION_URL="https://api.medodelirioios.com/chapters/v1/version.json"
 CHAPTERS_PYTHON="${CHAPTERS_PYTHON:-python3}"
 # Exit code chapters_from_srt.py uses for an exhausted credit balance.
 CHAPTERS_EXIT_NO_CREDIT=2
+# Exit code summary_from_srt.py uses when there was nothing to generate.
+SUMMARIES_EXIT_SKIPPED=3
 
 # Pedro Daltro name-fix pairs (wrong=correct)
 NAME_FIX_PAIRS=(
@@ -547,6 +549,7 @@ PROCESSED=0
 FAILED=0
 NEW_SRT_FILES=()
 NEW_EPISODE_IDS=()
+NEW_EPISODE_TITLES=()
 
 while IFS=$'\t' read -r EP_ID AUDIO_URL TITLE; do
     log "--- Processing episode: $EP_ID ($TITLE) ---"
@@ -610,6 +613,7 @@ while IFS=$'\t' read -r EP_ID AUDIO_URL TITLE; do
     cp "$FIXED_SRT" "${MIRROR_DIR}/${EP_ID}.srt"
     NEW_SRT_FILES+=("${EP_ID}.srt")
     NEW_EPISODE_IDS+=("${EP_ID}")
+    NEW_EPISODE_TITLES+=("${TITLE}")
     PROCESSED=$((PROCESSED + 1))
     log "Episode $EP_ID transcribed and copied to mirror."
 
@@ -667,6 +671,42 @@ fi
 # ---------------------------------------------------------------------------
 CHAPTERS_MADE=0
 CHAPTERS_NOTE=""
+SUMMARIES_MADE=0
+
+# Adds a summary to each new episode that has chapters. Off unless
+# SUMMARIES_ENABLED=true in .env, because it is a second paid API call per
+# episode. Runs after all chapters, so those get first call on the credit left.
+summaries_step() {
+    [[ "${SUMMARIES_ENABLED:-false}" == true ]] || return 0
+
+    local script="${SCRIPT_DIR}/chapters/summary_from_srt.py"
+    if [[ ! -f "$script" ]]; then
+        log "Summaries: skipped (summary_from_srt.py not found)"
+        return 0
+    fi
+
+    local i ep_id rc
+    for i in "${!NEW_EPISODE_IDS[@]}"; do
+        ep_id="${NEW_EPISODE_IDS[$i]}"
+        log "Summaries: generating for $ep_id..."
+        rc=0
+        "$CHAPTERS_PYTHON" "$script" "${MIRROR_DIR}/${ep_id}.srt" "$ep_id" "$CHAPTERS_FILE" \
+            --title "${NEW_EPISODE_TITLES[$i]}" >>"$LOG_FILE" 2>&1 || rc=$?
+
+        if [[ $rc -eq 0 ]]; then
+            SUMMARIES_MADE=$((SUMMARIES_MADE + 1))
+        elif [[ $rc -eq $SUMMARIES_EXIT_SKIPPED ]]; then
+            log "Summaries: nothing to do for $ep_id"
+        elif [[ $rc -eq $CHAPTERS_EXIT_NO_CREDIT ]]; then
+            log "Summaries: out of API credit, stopping"
+            notify_error "Out of Claude API credit: summaries not generated"
+            break
+        else
+            log "Summaries: failed for $ep_id (exit $rc), continuing"
+        fi
+    done
+    return 0
+}
 
 chapters_step() {
     if [[ "$SKIP_CHAPTERS" == true ]]; then
@@ -730,6 +770,9 @@ chapters_step() {
         return 0
     fi
 
+    # Best-effort: whatever happens here, the chapters above still get published.
+    summaries_step || log "Summaries: unexpected error, continuing"
+
     log "Chapters: regenerating version.json..."
     if ! "$CHAPTERS_PYTHON" "${SCRIPT_DIR}/chapters/generate_chapters_version.py" "$CHAPTERS_DIR" >>"$LOG_FILE" 2>&1; then
         # Validation failed — publishing now would break chapters for everyone,
@@ -783,7 +826,7 @@ chapters_step || {
 # Step 10: Summary
 log "=== Auto Transcribe complete ==="
 log "Processed: $PROCESSED | Failed: $FAILED | New files: ${NEW_SRT_FILES[*]}"
-log "Chapters: ${CHAPTERS_NOTE}"
+log "Chapters: ${CHAPTERS_NOTE} | Summaries: ${SUMMARIES_MADE}"
 if [[ $CHAPTERS_MADE -gt 0 ]]; then
     notify_success "Transcribed $PROCESSED episode(s), $CHAPTERS_MADE with chapters"
 else

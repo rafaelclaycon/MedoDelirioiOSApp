@@ -186,12 +186,16 @@ def merge_into(target: Path, episode_id: str, chapters: list[dict], model: str) 
             f"{episode_id} is marked manual — refusing to overwrite."
         )
 
-    document["episodes"][episode_id] = {
+    entry = {
         "source": "api",
         "modelVersion": model,
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "chapters": chapters,
     }
+    # Redoing chapters must not throw away a summary that was already paid for.
+    if existing and "summary" in existing:
+        entry["summary"] = existing["summary"]
+    document["episodes"][episode_id] = entry
     target.write_text(
         json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8"
     )

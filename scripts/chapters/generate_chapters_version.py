@@ -56,6 +56,12 @@ def validate(path: Path) -> tuple[int, int]:
                 sys.exit(f"Error: episode {episode_id} has a chapter with a non-integer 'start'.")
             if not str(chapter.get("title", "")).strip():
                 sys.exit(f"Error: episode {episode_id} has a chapter with an empty 'title'.")
+        # Optional, but a malformed one would stop the app decoding the whole file.
+        if "summary" in entry:
+            summary = entry["summary"]
+            text = summary.get("text") if isinstance(summary, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                sys.exit(f"Error: episode {episode_id} has a malformed summary.")
         chapter_count += len(chapters)
 
     return len(episodes), chapter_count
