@@ -120,11 +120,16 @@ def extract_summary(message) -> str:
     summary = clean(str(summary))
     if not summary:
         raise ValueError("empty summary")
+    if re.search(r"[{}]", summary):
+        raise ValueError(f"JSON left in the summary: {summary!r}")
     return summary
 
 
 def clean(summary: str) -> str:
     """Single line, and no dashes used as punctuation ("2018–2022" is left alone)."""
+    # The model sometimes escapes the quote that closes the JSON string, so the
+    # summary comes back ending in a literal "}.
+    summary = re.sub(r'\s*"?\s*\}[\s"}]*$', "", summary)
     summary = re.sub(r"\s*—\s*|\s+–\s+", ", ", summary)
     return re.sub(r"\s+", " ", summary).strip()
 
