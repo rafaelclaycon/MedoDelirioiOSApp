@@ -35,7 +35,7 @@ struct PrivacySettingsView: View {
                     Label("Política de Privacidade", systemImage: "doc.text")
                 }
             } footer: {
-                Text("Inclui detalhes sobre o uso de IA para gerar transcrições e capítulos dos episódios.")
+                Text("Inclui detalhes sobre o uso de IA para gerar transcrições, capítulos e resumos dos episódios.")
             }
         }
         .navigationTitle("Privacidade")
