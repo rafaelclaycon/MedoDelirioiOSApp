@@ -23,7 +23,6 @@ struct EpisodeDetailView: View {
     @State private var chapterProvider = ChapterProvider()
     @State private var pendingChapterID: Int?
     @State private var showSupportSheet: Bool = false
-    @State private var showListenersInfo: Bool = false
     @AppStorage(ChapterPreferences.coverageStartKey)
     private var chapterCoverageStartRaw: String = ChapterPreferences.defaultCoverageStart
     /// Set when there's room for two panes (unfolded iPhone Duo in landscape, a wide iPad
@@ -325,35 +324,10 @@ struct EpisodeDetailView: View {
             }
 
             if let weeklyListeners = popularityStore.weeklyListeners(for: episode.id) {
-                weeklyListenersRow(weeklyListeners)
+                WeeklyListenersButton(count: weeklyListeners)
                     .padding(.top, .spacing(.xxxSmall))
                     .fadeInOnAppear()
             }
-        }
-    }
-
-    /// The count only covers this app, so it opens an explanation instead of standing
-    /// on its own — otherwise it reads as the episode's total audience.
-    private func weeklyListenersRow(_ count: Int) -> some View {
-        Button {
-            showListenersInfo = true
-        } label: {
-            HStack(spacing: .spacing(.xxxSmall)) {
-                Image(systemName: "flame.fill")
-                Text("\(count) pessoas ouviram no app na última semana")
-                Image(systemName: "info.circle")
-                    .foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
-            .fontWeight(.medium)
-            .foregroundStyle(.orange)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Mostra de onde vem esse número")
-        .alert("Ouvintes no App", isPresented: $showListenersInfo) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Quantas pessoas deram play neste episódio pelo app Medo e Delírio nos últimos 7 dias.\n\nQuem ouviu no Spotify, Apple Podcasts ou em outras plataformas não entra nessa conta, então o público real é bem maior.")
         }
     }
 
@@ -765,6 +739,48 @@ private struct EpisodeDetailPlayerAlerts: View {
             } message: {
                 Text(player.playerError ?? "")
             }
+    }
+}
+
+// MARK: - Weekly Listeners
+
+/// The count only covers this app, so it opens an explanation instead of standing
+/// on its own — otherwise it reads as the episode's total audience.
+private struct WeeklyListenersButton: View {
+
+    let count: Int
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var showInfo = false
+
+    private var fitsOneLine: Bool { dynamicTypeSize <= .large }
+
+    var body: some View {
+        Button {
+            showInfo = true
+        } label: {
+            HStack(spacing: .spacing(.xxxSmall)) {
+                Image(systemName: "flame.fill")
+                // A few points too long for most iPhones, and wrapping leaves half the
+                // row empty, so it tightens to one line. Larger text sizes still wrap.
+                Text("\(count) pessoas ouviram no app na última semana")
+                    .lineLimit(fitsOneLine ? 1 : nil)
+                    .allowsTightening(fitsOneLine)
+                    .minimumScaleFactor(fitsOneLine ? 0.65 : 1)
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .fontWeight(.medium)
+            .foregroundStyle(.orange)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Mostra de onde vem esse número")
+        .alert("Ouvintes no App", isPresented: $showInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Quantas pessoas deram play neste episódio pelo app Medo e Delírio nos últimos 7 dias.\n\nQuem ouviu no Spotify, Apple Podcasts ou em outras plataformas não entra nessa conta, então o público real é bem maior.")
+        }
     }
 }
 
