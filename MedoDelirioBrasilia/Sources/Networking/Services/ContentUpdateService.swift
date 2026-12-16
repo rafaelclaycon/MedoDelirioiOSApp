@@ -586,8 +586,8 @@ extension ContentUpdateService {
         let downloads = try filesToDownload(for: snapshot, changes: changes)
         consoleLog.notice("Downloading \(downloads.count) files, \(Self.concurrentDownloads) at a time")
         start = ContinuousClock.now
-        let (succeeded, failed) = await download(downloads)
-        consoleLog.notice("Downloaded \(succeeded) files in \(seconds(since: start), privacy: .public), \(failed) failed or not started")
+        let (succeeded, failed, missing) = await download(downloads)
+        consoleLog.notice("Downloaded \(succeeded) files in \(seconds(since: start), privacy: .public), \(missing.count) missing on the server, \(failed) failed or not started")
 
         let didChangeContent = succeeded > 0
             || !changes.deletedSoundIds.isEmpty
@@ -598,6 +598,10 @@ extension ContentUpdateService {
             logger.updateError("Sincronização inicial incompleta: \(failed) de \(downloads.count) arquivos não baixados. Continua na próxima atualização.")
             return .incomplete(didChangeContent: didChangeContent)
         }
+
+        // Stored only now: a stored event ends the snapshot's own retries, which the other
+        // failures above still need.
+        try queueRetries(for: missing, at: snapshot.cursor ?? Date.now.iso8601withFractionalSeconds)
 
         if let cursor = snapshot.cursor {
             appMemory.setContentSyncCursor(cursor)
@@ -685,9 +689,11 @@ extension ContentUpdateService {
     }
 
     /// Downloads `concurrentDownloads` files at a time, saving each row once its file is in.
-    private func download(_ downloads: [FileDownload]) async -> (succeeded: Int, failed: Int) {
+    /// A file the server answers 404 for comes back in `missing` instead of failing: one botched
+    /// upload must not keep every new install from finishing its snapshot.
+    private func download(_ downloads: [FileDownload]) async -> (succeeded: Int, failed: Int, missing: [FileDownload]) {
         guard !downloads.isEmpty else {
-            return (0, 0)
+            return (0, 0, [])
         }
 
         totalUpdateCount += downloads.count
@@ -698,6 +704,7 @@ extension ContentUpdateService {
 
         var succeeded = 0
         var failed = 0
+        var missing = [FileDownload]()
         var nextIndex = 0
 
         // Children report an index, not the download itself, so nothing they return has to
@@ -716,6 +723,11 @@ extension ContentUpdateService {
                     }
                     try save(downloads[index])
                     succeeded += 1
+                } catch FileError.downloadFailed(404) {
+                    missing.append(downloads[index])
+                    let what = describe(downloads[index])
+                    logger.updateError("O arquivo de \(what) não está no servidor. Tenta de novo nas próximas atualizações.")
+                    consoleLog.error("Missing on the server (404), retried in later syncs: \(what, privacy: .public)")
                 } catch {
                     failed += 1
                     let what = describe(downloads[index])
@@ -723,8 +735,8 @@ extension ContentUpdateService {
                     consoleLog.error("Download failed for \(what, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 }
                 processedUpdateNumber += 1
-                if (succeeded + failed) % 50 == 0 {
-                    consoleLog.notice("… \(succeeded + failed) of \(downloads.count) files")
+                if (succeeded + failed + missing.count) % 50 == 0 {
+                    consoleLog.notice("… \(succeeded + failed + missing.count) of \(downloads.count) files")
                 }
 
                 if !isCancellationRequested, nextIndex < downloads.count {
@@ -737,7 +749,33 @@ extension ContentUpdateService {
 
         // Cancelled before starting some: they count as not downloaded.
         failed += downloads.count - nextIndex
-        return (succeeded, failed)
+        return (succeeded, failed, missing)
+    }
+
+    /// Stores a failed event for each file the server didn't have, which `retryLocal()` tries
+    /// again on every sync, as the old event sync did with a creation whose file was missing.
+    /// Dated at the cursor, so a deletion published later still supersedes it.
+    private func queueRetries(for missing: [FileDownload], at dateTime: String) throws {
+        guard !missing.isEmpty else {
+            return
+        }
+        try localDatabase.performInTransaction {
+            for download in missing {
+                let (contentId, mediaType, eventType): (String, MediaType, EventType) = switch download {
+                case .newSound(let sound): (sound.id, .sound, .created)
+                case .newSong(let song): (song.id, .song, .created)
+                case .replacedSound(let id): (id, .sound, .fileUpdated)
+                case .replacedSong(let id): (id, .song, .fileUpdated)
+                }
+                try localDatabase.insert(updateEvent: UpdateEvent(
+                    contentId: contentId,
+                    dateTime: dateTime,
+                    mediaType: mediaType,
+                    eventType: eventType,
+                    didSucceed: false
+                ))
+            }
+        }
     }
 
     private func fetchFile(for download: FileDownload) async -> Error? {

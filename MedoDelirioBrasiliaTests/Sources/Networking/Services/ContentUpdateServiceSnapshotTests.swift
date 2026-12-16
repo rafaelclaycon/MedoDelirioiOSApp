@@ -207,6 +207,76 @@ struct ContentUpdateServiceSnapshotTests {
     }
 
     @Test
+    func update_whenAnMP3IsMissingOnTheServer_shouldSkipItAndStillFinish() async throws {
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ["OK", "MISSING"]))
+        fileManager.missingOnServerIds = ["MISSING"]
+
+        await service.update()
+
+        #expect(service.lastUpdateStatus == .done)
+        #expect(localDatabase.insertedSoundIds == ["OK"])
+        #expect(appMemory.contentSyncCursorValue == Self.cursor)
+        #expect(apiClient.fetchUpdateEventsDates == [Self.cursor])
+
+        let retry = try #require(localDatabase.insertedUpdateEvents.first)
+        #expect(localDatabase.insertedUpdateEvents.count == 1)
+        #expect(retry.contentId == "MISSING")
+        #expect(retry.mediaType == .sound)
+        #expect(retry.eventType == .created)
+        #expect(retry.didSucceed == false)
+        #expect(retry.dateTime == Self.cursor)
+    }
+
+    @Test
+    func update_afterSkippingAMissingMP3_shouldAddItOnceTheFileIsUploaded() async {
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ["OK", "MISSING"]))
+        fileManager.missingOnServerIds = ["MISSING"]
+        await service.update()
+
+        // The file is uploaded; the next sync retries the stored event instead of the snapshot.
+        localDatabase.localUpdates = localDatabase.insertedUpdateEvents
+        fileManager.missingOnServerIds = []
+        apiClient.sound = Sound(id: "MISSING", title: "MISSING", isFromServer: true)
+
+        await service.update()
+
+        #expect(apiClient.contentSnapshotCalls == 1)
+        #expect(localDatabase.insertedSoundIds == ["OK", "MISSING"])
+        #expect(localDatabase.localUpdates.allSatisfy { $0.didSucceed == true })
+    }
+
+    @Test
+    func update_whenAReplacedFileIsMissingOnTheServer_shouldKeepTheBundledCopyAndRetry() async throws {
+        localDatabase.localContentIdsValue = LocalContentIds(sounds: ["BUNDLED"])
+        localDatabase.sounds = [Sound(id: "BUNDLED", title: "", isFromServer: nil)]
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ["BUNDLED"], replacedFileIds: ["BUNDLED"]))
+        fileManager.missingOnServerIds = ["BUNDLED"]
+
+        await service.update()
+
+        #expect(localDatabase.soundIdsSetAsFromServer.isEmpty)
+        #expect(localDatabase.deletedSoundIds.isEmpty)
+        #expect(appMemory.contentSyncCursorValue == Self.cursor)
+        let retry = try #require(localDatabase.insertedUpdateEvents.first)
+        #expect(retry.contentId == "BUNDLED")
+        #expect(retry.eventType == .fileUpdated)
+    }
+
+    @Test
+    func update_whenAnotherDownloadFails_shouldNotStoreRetriesForMissingFiles() async {
+        // The snapshot runs again next time and tries both again; a stored event would stop it.
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ["MISSING", "FAILS"]))
+        fileManager.missingOnServerIds = ["MISSING"]
+        fileManager.failingDownloadIds = ["FAILS"]
+
+        await service.update()
+
+        #expect(localDatabase.insertedUpdateEvents.isEmpty)
+        #expect(appMemory.contentSyncCursorValue == nil)
+        #expect(apiClient.fetchUpdateEventsDates.isEmpty)
+    }
+
+    @Test
     func update_shouldDownloadSeveralFilesAtOnce() async {
         let ids = (1...10).map { "SOUND-\($0)" }
         apiClient.contentSnapshotResult = .success(snapshot(sounds: ids))

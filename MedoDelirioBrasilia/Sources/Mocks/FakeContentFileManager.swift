@@ -21,6 +21,8 @@ final class FakeContentFileManager: ContentFileManagerProtocol {
 
     /// Downloads of these ids throw.
     var failingDownloadIds = Set<String>()
+    /// Downloads of these ids get a 404, as for a file missing on the server.
+    var missingOnServerIds = Set<String>()
     /// How long each download takes, so tests can see several run at once.
     var downloadDelay: Duration = .zero
     private var activeDownloads = 0
@@ -53,10 +55,10 @@ final class FakeContentFileManager: ContentFileManagerProtocol {
     }
 
     private func download(_ contentId: String) async throws {
-        let (delay, fails) = lock.withLock {
+        let (delay, fails, missing) = lock.withLock {
             activeDownloads += 1
             maxConcurrentDownloads = max(maxConcurrentDownloads, activeDownloads)
-            return (downloadDelay, failingDownloadIds.contains(contentId))
+            return (downloadDelay, failingDownloadIds.contains(contentId), missingOnServerIds.contains(contentId))
         }
         defer { lock.withLock { activeDownloads -= 1 } }
         if delay > .zero {
@@ -64,6 +66,9 @@ final class FakeContentFileManager: ContentFileManagerProtocol {
         }
         if fails {
             throw URLError(.timedOut)
+        }
+        if missing {
+            throw FileError.downloadFailed(404)
         }
     }
 }

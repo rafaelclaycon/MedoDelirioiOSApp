@@ -57,6 +57,7 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     // Content writes by id, and what the content snapshot reads.
     var localContentIdsValue = LocalContentIds()
     var transactionCount = 0
+    var insertedUpdateEvents = [UpdateEvent]()
     var insertedSoundIds = [String]()
     var updatedSoundIds = [String]()
     var deletedSoundIds = [String]()
@@ -297,6 +298,7 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
         if let error = errorToThrowOnInsertUpdateEvent {
             throw error
         }
+        insertedUpdateEvents.append(newUpdateEvent)
     }
 
     func markAsSucceeded(updateEventId: UUID) throws {
