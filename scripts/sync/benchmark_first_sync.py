@@ -10,9 +10,11 @@ starting from the content bundled in the app (MedoDelirioBrasilia/Resources):
   snapshot  GET v4/content-snapshot, then download the missing files (and replaced
             bundled ones) 4 at a time, then GET v3/update-events/<cursor>.
 
-Like the app, item requests reuse one keep-alive connection (URLSession.shared),
-while each file download opens its own (ContentFileManager makes a new URLSession
-per file). Nothing is written to disk.
+Like the app, item requests reuse one keep-alive connection (URLSession.shared).
+The events method opens a new connection per file, as the apps already out there
+do (a new URLSession per download). The snapshot method reuses one connection per
+parallel download, like the app's single file session; --fresh-file-connections
+makes it open one per file instead, to compare. Nothing is written to disk.
 
 Usage:
   python3 scripts/sync/benchmark_first_sync.py                 # both methods, production
@@ -60,6 +62,7 @@ class Client:
         self.context = ssl.create_default_context()
         self.lock = threading.Lock()
         self.shared = None  # URLSession.shared's keep-alive connection
+        self.local = threading.local()  # each download thread's keep-alive connection
         self.requests = []  # (kind, seconds, bytes, status)
         self.extra_shared = 0.0  # estimated latency added to API calls
         self.extra_fresh = 0.0  # and to file downloads
@@ -96,6 +99,27 @@ class Client:
         self._record(kind, time.perf_counter() - start + extra, len(body), status)
         return status, body
 
+    def get_reused(self, kind, path):
+        """A file download on its thread's keep-alive connection, like the app's one file
+        session: over HTTP/1.1 each parallel download keeps a connection of its own."""
+        start = time.perf_counter()
+        connection = getattr(self.local, "connection", None)
+        new_connection = connection is None
+        if new_connection:
+            connection = self.local.connection = self._connect()
+        try:
+            status, body = self._send(connection, path)
+        except (http.client.HTTPException, OSError):
+            connection.close()
+            connection = self.local.connection = self._connect()
+            new_connection = True
+            status, body = self._send(connection, path)
+        extra = self.extra_rtt * (3 if new_connection else 1)
+        with self.lock:
+            self.extra_fresh += extra
+        self._record(kind, time.perf_counter() - start + extra, len(body), status)
+        return status, body
+
     def get_fresh(self, kind, path):
         """A file download on a connection of its own, like ContentFileManager."""
         start = time.perf_counter()
@@ -121,8 +145,9 @@ def bundled_ids():
     return {"sound": ids("sound"), "author": ids("author"), "song": ids("song"), "musicGenre": ids("musicGenre")}
 
 
-def download_file(client, media, content_id):
-    status, _ = client.get_fresh("file", f"{FILE_FOLDER[media]}/{content_id}.mp3")
+def download_file(client, media, content_id, reuse_connections=False):
+    get = client.get_reused if reuse_connections else client.get_fresh
+    status, _ = get("file", f"{FILE_FOLDER[media]}/{content_id}.mp3")
     if status != 200:
         print(f"  file {media} {content_id}: HTTP {status}", file=sys.stderr)
 
@@ -163,7 +188,7 @@ def run_events(client, with_files):
     return len(events)
 
 
-def run_snapshot(client, with_files, concurrency):
+def run_snapshot(client, with_files, concurrency, reuse_connections):
     """ContentUpdateService with the snapshot: one request, then the files in parallel."""
     local = bundled_ids()
     status, body = client.get_shared("snapshot", "api/v4/content-snapshot")
@@ -182,7 +207,7 @@ def run_snapshot(client, with_files, concurrency):
 
     if with_files and downloads:
         with ThreadPoolExecutor(max_workers=concurrency) as pool:
-            list(pool.map(lambda d: download_file(client, *d), downloads))
+            list(pool.map(lambda d: download_file(client, *d, reuse_connections=reuse_connections), downloads))
 
     if snapshot.get("cursor"):
         client.get_shared("events", f"api/v3/update-events/{snapshot['cursor']}")
@@ -240,6 +265,8 @@ def main():
     parser.add_argument("--method", choices=["both", "events", "snapshot"], default="both")
     parser.add_argument("--no-files", action="store_true", help="skip the MP3 downloads in both methods")
     parser.add_argument("--concurrency", type=int, default=4, help="parallel downloads for the snapshot (the app uses 4)")
+    parser.add_argument("--fresh-file-connections", action="store_true",
+                        help="open a connection per file in the snapshot too, as the app did before it reused one session")
     parser.add_argument("--extra-rtt-ms", type=float, default=0, help="estimated extra latency per round trip")
     parser.add_argument("--json", type=Path, help="also write the results to this file")
     args = parser.parse_args()
@@ -253,7 +280,7 @@ def main():
         results.append(run("events", base_url, args.extra_rtt_ms, run_events, with_files))
     if args.method in ("both", "snapshot"):
         results.append(run("snapshot", base_url, args.extra_rtt_ms, run_snapshot, with_files, args.concurrency,
-                           parallel_files=args.concurrency))
+                           not args.fresh_file_connections, parallel_files=args.concurrency))
 
     print_report(results, args.extra_rtt_ms)
     if args.json:

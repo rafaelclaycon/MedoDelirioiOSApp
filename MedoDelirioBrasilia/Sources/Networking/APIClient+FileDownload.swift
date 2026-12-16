@@ -9,6 +9,11 @@ import Foundation
 
 extension APIClient {
 
+    /// One session for every file download, so they reuse their connections. A session per
+    /// file opened a new connection each time (TCP and TLS before a single byte of audio),
+    /// which was most of a first sync's download time, and never invalidated the session.
+    private static let fileSession = URLSession(configuration: .default)
+
     static func downloadFile(from url: URL, into subfolder: String) async throws -> String {
         let documentsUrl = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         print(documentsUrl.absoluteString)
@@ -19,10 +24,9 @@ extension APIClient {
             print("File already exists [\(destinationUrl.path)]")
             return destinationUrl.path
         } else {
-            let session = URLSession(configuration: URLSessionConfiguration.default)
             var request = URLRequest(url: url)
             request.httpMethod = "GET"
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await fileSession.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw FileError.unableToParseResponse
             }
