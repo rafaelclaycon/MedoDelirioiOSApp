@@ -7,6 +7,17 @@
 
 import Foundation
 import Observation
+import os
+
+/// Timings for each phase of a sync, in the Xcode console: filter on the ContentSync
+/// category. `logger` (the in-app sync log) is a different thing, hence the name.
+private let consoleLog = os.Logger(subsystem: "com.rafaelschmitt.MedoDelirioBrasilia", category: "ContentSync")
+
+private func seconds(since start: ContinuousClock.Instant) -> String {
+    let duration = start.duration(to: .now)
+    let value = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+    return String(format: "%.2f s", value)
+}
 
 protocol ContentUpdateServiceProtocol {
 
@@ -131,8 +142,11 @@ extension ContentUpdateService {
     }
 
     private func performUpdate() async -> Bool {
+        let start = ContinuousClock.now
+        consoleLog.notice("Sync started")
         defer {
             appMemory.setLastUpdateAttempt(to: Date.now.iso8601withFractionalSeconds)
+            consoleLog.notice("Sync ended after \(seconds(since: start), privacy: .public): \(self.lastUpdateStatus.description, privacy: .public), \(self.processedUpdateNumber) of \(self.totalUpdateCount) items processed")
         }
 
         do {
@@ -223,15 +237,19 @@ extension ContentUpdateService {
     private func syncDataWithServer() async throws -> Bool {
         let result = try await retrieveServerUpdates()
         if result > 0 {
+            let start = ContinuousClock.now
             try await serverSync()
+            consoleLog.notice("Processed \(result) events in \(seconds(since: start), privacy: .public)")
         }
         return result > 0
     }
 
     private func retrieveServerUpdates() async throws -> Int {
         let lastUpdateDate = syncCursor()
+        let start = ContinuousClock.now
         // The server only sorts dated requests; a first sync ("all") comes back unordered.
         serverUpdates = try await getUpdates(from: lastUpdateDate).sorted { $0.dateTime < $1.dateTime }
+        consoleLog.notice("Fetched \(self.serverUpdates?.count ?? 0) events since \(lastUpdateDate, privacy: .public) in \(seconds(since: start), privacy: .public)")
 
         // Added to whatever the local retry phase already queued, so progress
         // reflects every event this run will process.
@@ -540,17 +558,23 @@ extension ContentUpdateService {
             return .notNeeded
         }
 
+        consoleLog.notice("First sync: asking for the snapshot")
+        var start = ContinuousClock.now
         let snapshot: ContentSnapshot
         do {
             snapshot = try await apiClient.contentSnapshot()
         } catch APIClientError.resourceNotFound {
+            consoleLog.notice("No snapshot on this server (404): replaying every event instead")
             return .notNeeded
         }
+        consoleLog.notice("Snapshot: \(snapshot.sounds.count) sounds, \(snapshot.authors.count) authors, \(snapshot.songs.count) songs, \(snapshot.musicGenres.count) genres, cursor \(snapshot.cursor ?? "none", privacy: .public), in \(seconds(since: start), privacy: .public)")
         guard !snapshot.sounds.isEmpty else {
             throw ContentUpdateError.emptySnapshot
         }
 
+        start = ContinuousClock.now
         let changes = try applyMetadata(of: snapshot, over: try localDatabase.localContentIds())
+        consoleLog.notice("Saved the snapshot in \(seconds(since: start), privacy: .public): \(changes.newSounds.count) new sounds and \(changes.newSongs.count) new songs waiting for files, \(changes.deletedSoundIds.count) sounds and \(changes.deletedSongIds.count) songs deleted, \(changes.otherInsertsAndDeletes) authors and genres added or deleted")
 
         for id in changes.deletedSoundIds {
             try? fileManager.removeSoundFile(id: id)
@@ -560,7 +584,10 @@ extension ContentUpdateService {
         }
 
         let downloads = try filesToDownload(for: snapshot, changes: changes)
+        consoleLog.notice("Downloading \(downloads.count) files, \(Self.concurrentDownloads) at a time")
+        start = ContinuousClock.now
         let (succeeded, failed) = await download(downloads)
+        consoleLog.notice("Downloaded \(succeeded) files in \(seconds(since: start), privacy: .public), \(failed) failed or not started")
 
         let didChangeContent = succeeded > 0
             || !changes.deletedSoundIds.isEmpty
@@ -691,9 +718,14 @@ extension ContentUpdateService {
                     succeeded += 1
                 } catch {
                     failed += 1
-                    logger.updateError("Erro ao baixar \(describe(downloads[index])): \(error.localizedDescription)")
+                    let what = describe(downloads[index])
+                    logger.updateError("Erro ao baixar \(what): \(error.localizedDescription)")
+                    consoleLog.error("Download failed for \(what, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 }
                 processedUpdateNumber += 1
+                if (succeeded + failed) % 50 == 0 {
+                    consoleLog.notice("… \(succeeded + failed) of \(downloads.count) files")
+                }
 
                 if !isCancellationRequested, nextIndex < downloads.count {
                     let index = nextIndex
