@@ -134,7 +134,7 @@ extension HelpTheAppView {
         @Binding var toast: Toast?
         var showSectionDivider: Bool = false
         var showHeader: Bool = true
-        @State private var pixAlertAmount: Int?
+        @State private var pixAlert: PixAlert?
 
         // MARK: - Tier Data
 
@@ -145,18 +145,41 @@ extension HelpTheAppView {
             var id: Int { amount }
         }
 
-        static let monthlyTiers: [Tier] = [
+        static let monthlyPixTiers: [Tier] = [
             Tier(emoji: "☕", amount: 5, isPopular: false),
             Tier(emoji: "🍕", amount: 10, isPopular: true),
             Tier(emoji: "🍖", amount: 20, isPopular: false),
         ]
 
-        static let pixTiers: [Tier] = [
-            Tier(emoji: "☕", amount: 5, isPopular: false),
-            Tier(emoji: "🍕", amount: 10, isPopular: false),
-            Tier(emoji: "🍖", amount: 20, isPopular: false),
-            Tier(emoji: "🎉", amount: 50, isPopular: false),
-        ]
+        /// What the alert says after the Pix key is copied: a monthly amount
+        /// to schedule as recurring, or a plain one-time Pix.
+        enum PixAlert: Identifiable {
+            case recurring(amount: Int)
+            case oneTime
+
+            var id: String {
+                switch self {
+                case .recurring(let amount): "recurring-\(amount)"
+                case .oneTime: "oneTime"
+                }
+            }
+
+            var title: String {
+                switch self {
+                case .recurring(let amount): "Pix de R$ \(amount)/mês ✓"
+                case .oneTime: "Chave Pix Copiada! ✓"
+                }
+            }
+
+            var message: String {
+                switch self {
+                case .recurring(let amount):
+                    "A chave Pix foi copiada. No app do seu banco, cole a chave, coloque R$ \(amount) e escolha agendar como Pix recorrente, todo mês.\n\nObrigado por apoiar o app! 💚"
+                case .oneTime:
+                    "Cole no app do seu banco e envie o valor que quiser.\n\nObrigado! 💚"
+                }
+            }
+        }
 
         // MARK: - Body
 
@@ -169,67 +192,101 @@ extension HelpTheAppView {
                 }
 
                 VStack(alignment: .leading, spacing: .spacing(.medium)) {
-                    Text("Apoio Mensal (Apoia.se)")
-                        .font(.headline)
-                        .fontWeight(.semibold)
+                    VStack(alignment: .leading, spacing: .spacing(.xxxSmall)) {
+                        Text("Apoio Mensal (Pix)")
+                            .font(.headline)
+                            .fontWeight(.semibold)
+
+                        Text("Agende um Pix recorrente no app do seu banco. Sem cadastro, sem taxa, e você cancela quando quiser.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
                     HStack(spacing: .spacing(.small)) {
-                        ForEach(Self.monthlyTiers) { tier in
-                            TierCard(tier: tier, showPeriod: true) {
-                                Task { await apoiaseAction(amount: tier.amount) }
+                        ForEach(Self.monthlyPixTiers) { tier in
+                            TierCard(tier: tier) {
+                                Task { await recurringPixAction(amount: tier.amount) }
                             }
                         }
                     }
+                    .padding(.top, .spacing(.xxSmall))
+
+                    Text("Toque para copiar a chave Pix")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, .spacing(.xxxSmall))
                 }
 
                 if showSectionDivider {
                     Divider()
                 }
 
-                VStack(alignment: .leading, spacing: .spacing(.medium)) {
-                    Text("Doação Única (Pix)")
-                        .font(.headline)
-                        .fontWeight(.semibold)
-
-                    HStack(spacing: .spacing(.small)) {
-                        ForEach(Self.pixTiers) { tier in
-                            TierCard(tier: tier, showPeriod: false) {
-                                Task { await pixAction(amount: tier.amount) }
-                            }
-                        }
-                    }
-
-                    Text("Toque para copiar chave Pix")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, .spacing(.xxxSmall))
-                }
+                otherWays
             }
             .alert(
-                "Pix de R$ \(pixAlertAmount ?? 0) Copiado! ✓",
+                pixAlert?.title ?? "",
                 isPresented: Binding(
-                    get: { pixAlertAmount != nil },
-                    set: { if !$0 { pixAlertAmount = nil } }
-                )
-            ) {
-                Button("OK") { pixAlertAmount = nil }
-            } message: {
-                Text("Cole no app do seu banco para enviar R$ \(pixAlertAmount ?? 0).\n\nObrigado! 💚")
+                    get: { pixAlert != nil },
+                    set: { if !$0 { pixAlert = nil } }
+                ),
+                presenting: pixAlert
+            ) { _ in
+                Button("OK") { pixAlert = nil }
+            } message: { alert in
+                Text(alert.message)
             }
+        }
+
+        private var otherWays: some View {
+            VStack(spacing: .spacing(.small)) {
+                Text("Prefere de outro jeito?")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: .spacing(.small)) {
+                    Button {
+                        Task { await oneTimePixAction() }
+                    } label: {
+                        Label("Pix único", systemImage: "doc.on.doc")
+                            .frame(maxWidth: .infinity, minHeight: 24)
+                    }
+                    .accessibilityLabel("Copiar chave Pix para uma doação única")
+
+                    Button {
+                        Task { await apoiaseAction() }
+                    } label: {
+                        Label("Apoia.se", systemImage: "arrow.up.right")
+                            .frame(maxWidth: .infinity, minHeight: 24)
+                    }
+                    .accessibilityLabel("Apoiar pelo Apoia.se")
+                }
+                .buttonStyle(.bordered)
+                .tint(.gray)
+                .foregroundStyle(.primary)
+                .font(.footnote.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity)
         }
 
         // MARK: - Actions
 
-        private func apoiaseAction(amount: Int) async {
-            OpenUtility.open(link: "https://apoia.se/app-medo-delirio-ios")
-            await Self.sendAnalytics(for: "didTapApoiase_R$\(amount)")
+        private func recurringPixAction(amount: Int) async {
+            UIPasteboard.general.string = pixKey
+            pixAlert = .recurring(amount: amount)
+            await Self.sendAnalytics(for: "didTapRecurringPix_R$\(amount)")
         }
 
-        private func pixAction(amount: Int) async {
+        private func oneTimePixAction() async {
             UIPasteboard.general.string = pixKey
-            pixAlertAmount = amount
-            await Self.sendAnalytics(for: "didTapPix_R$\(amount)")
+            pixAlert = .oneTime
+            await Self.sendAnalytics(for: "didTapOneTimePix")
+        }
+
+        private func apoiaseAction() async {
+            OpenUtility.open(link: "https://apoia.se/app-medo-delirio-ios")
+            await Self.sendAnalytics(for: "didTapApoiase")
         }
 
         private static func sendAnalytics(for action: String) async {
@@ -244,7 +301,6 @@ extension HelpTheAppView {
         struct TierCard: View {
 
             let tier: Tier
-            let showPeriod: Bool
             let action: () -> Void
 
             var body: some View {
@@ -257,11 +313,9 @@ extension HelpTheAppView {
                             .font(.subheadline)
                             .fontWeight(.bold)
 
-                        if showPeriod {
-                            Text("/mês")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text("/mês")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.spacing(.small))
@@ -283,11 +337,7 @@ extension HelpTheAppView {
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(
-                    showPeriod
-                        ? "Apoiar R$ \(tier.amount) por mês"
-                        : "Doar R$ \(tier.amount) via Pix"
-                )
+                .accessibilityLabel("Apoiar com Pix recorrente de R$ \(tier.amount) por mês")
             }
         }
     }
@@ -325,14 +375,14 @@ extension HelpTheAppView {
 
                     row(
                         donor: Donor(name: "Jair B.", isRecurringDonorBelow30: true),
-                        text: "Usuário doa até R$ 29 todos os meses pelo Apoia.se."
+                        text: "Usuário doa até R$ 29 todos os meses, por Pix recorrente ou pelo Apoia.se."
                     )
 
                     Divider()
 
                     row(
                         donor: Donor(name: "Alexandre M.", isRecurringDonor30OrOver: true),
-                        text: "Usuário doa R$ 30 ou mais todos os meses pelo Apoia.se."
+                        text: "Usuário doa R$ 30 ou mais todos os meses, por Pix recorrente ou pelo Apoia.se."
                     )
                 }
                 .padding(.horizontal, .spacing(.large))
