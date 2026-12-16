@@ -50,7 +50,9 @@ extension ContentFileManager {
     public func downloadSong(withId contentId: String) async throws {
         let fileUrl = URL(string: APIConfig.baseServerURL + "songs/\(contentId).mp3")!
 
-        try removeSoundFile(id: contentId)
+        // `downloadFile` keeps a file that's already there, so a replaced song only gets its
+        // new file once the old one is gone.
+        try removeSongFile(id: contentId)
 
         let downloadedFileUrl = try await APIClient.downloadFile(from: fileUrl, into: InternalFolderNames.downloadedSongs)
         print("File downloaded successfully at: \(downloadedFileUrl)")
