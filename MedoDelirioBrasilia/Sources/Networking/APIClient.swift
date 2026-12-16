@@ -23,6 +23,7 @@ internal protocol APIClientProtocol {
     func post(shareCountStat: ServerShareCountStat) async throws
     func post(clientDeviceInfo: ClientDeviceInfo) async throws
     func fetchUpdateEvents(from lastDate: String) async throws -> [UpdateEvent]
+    func contentSnapshot() async throws -> ContentSnapshot
 
     func displayAskForMoneyView(appVersion: String) async -> Bool
     func getDonorNames() async -> [Donor]?

@@ -13,6 +13,11 @@ protocol AppPersistentMemoryProtocol {
     func hasAllowedContentUpdate(_ newValue: Bool)
     func setLastUpdateAttempt(to newValue: String)
 
+    /// Where content sync continues after a first sync from the server's snapshot, which
+    /// stores no `UpdateEvent` to read the date from.
+    func contentSyncCursor() -> String?
+    func setContentSyncCursor(_ newValue: String)
+
     func folderResearchHashes() -> [String: String]?
     func folderResearchHashes(_ foldersHashes: [String: String])
 
@@ -391,6 +396,14 @@ extension AppPersistentMemory {
 
     func setLastUpdateAttempt(to newValue: String) {
         userDefaults.set(newValue, forKey: "lastUpdateAttempt")
+    }
+
+    func contentSyncCursor() -> String? {
+        userDefaults.string(forKey: "contentSyncCursor")
+    }
+
+    func setContentSyncCursor(_ newValue: String) {
+        userDefaults.set(newValue, forKey: "contentSyncCursor")
     }
 
     func folderResearchHashes(_ foldersHashes: [String: String]) {

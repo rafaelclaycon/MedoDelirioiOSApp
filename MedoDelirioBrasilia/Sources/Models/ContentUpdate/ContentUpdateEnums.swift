@@ -37,6 +37,9 @@ enum ContentUpdateError: Error {
 
     case errorInsertingUpdateEvent(updateEventId: String)
     case updateError
+    /// A snapshot without a single sound can't be right, and applying it would delete every
+    /// sound on the device.
+    case emptySnapshot
 }
 
 enum ContentUpdateStatus: CustomStringConvertible {

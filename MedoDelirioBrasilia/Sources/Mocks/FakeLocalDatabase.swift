@@ -52,6 +52,25 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     var numberOfTimesInsertUpdateEventWasCalled = 0
 
     var sounds = [Sound]()
+    var songs = [Song]()
+
+    // Content writes by id, and what the content snapshot reads.
+    var localContentIdsValue = LocalContentIds()
+    var transactionCount = 0
+    var insertedSoundIds = [String]()
+    var updatedSoundIds = [String]()
+    var deletedSoundIds = [String]()
+    var soundIdsSetAsFromServer = [String]()
+    var insertedAuthorIds = [String]()
+    var updatedAuthorIds = [String]()
+    var deletedAuthorIds = [String]()
+    var insertedSongIds = [String]()
+    var updatedSongIds = [String]()
+    var deletedSongIds = [String]()
+    var songIdsSetAsFromServer = [String]()
+    var insertedGenreIds = [String]()
+    var updatedGenreIds = [String]()
+    var deletedGenreIds = [String]()
     var pendingShareStats = [PendingShareCountStat]()
     var bundleIdLogs = [ServerShareBundleIdLog]()
     var markedShareLogIds = [String]()
@@ -107,22 +126,26 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
         if sounds.contains(where: { $0.id == newSound.id }) {
             throw CustomSQLiteError.databaseError(message: "A operação não pôde ser concluída. (SQLite.Result erro 0.)")
         }
+        insertedSoundIds.append(newSound.id)
     }
 
     func update(sound updatedSound: Sound) throws {
         didCallUpdateSound = true
+        updatedSoundIds.append(updatedSound.id)
     }
 
     func delete(soundId: String) throws {
         didCallDeleteSound = true
+        deletedSoundIds.append(soundId)
     }
 
     func setIsFromServer(to value: Bool, onSoundId soundId: String) throws {
         didCallSetIsFromServerOnSoundId = true
+        soundIdsSetAsFromServer.append(soundId)
     }
 
     func sounds(withIds soundIds: [String]) throws -> [Sound] {
-        []
+        sounds.filter { soundIds.contains($0.id) }
     }
 
     func sounds(allowSensitive: Bool) throws -> [Sound] {
@@ -145,14 +168,17 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
 
     func insert(author newAuthor: Author) throws {
         didCallInsertAuthor = true
+        insertedAuthorIds.append(newAuthor.id)
     }
 
     func update(author updatedAuthor: Author) throws {
         didCallUpdateAuthor = true
+        updatedAuthorIds.append(updatedAuthor.id)
     }
 
     func delete(authorId: String) throws {
         didCallDeleteAuthor = true
+        deletedAuthorIds.append(authorId)
     }
 
     func author(withId authorId: String) throws -> Author? {
@@ -216,22 +242,26 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
 
     func insert(song newSong: Song) throws {
         didCallInsertSong = true
+        insertedSongIds.append(newSong.id)
     }
 
     func update(song updatedSong: Song) throws {
         didCallUpdateSong = true
+        updatedSongIds.append(updatedSong.id)
     }
 
     func delete(songId: String) throws {
         didCallDeleteSong = true
+        deletedSongIds.append(songId)
     }
 
     func setIsFromServer(to value: Bool, onSongId songId: String) throws {
         didCallSetIsFromServerOnSongId = true
+        songIdsSetAsFromServer.append(songId)
     }
 
     func songs(withIds songIds: [String]) throws -> [Song] {
-        []
+        songs.filter { songIds.contains($0.id) }
     }
 
     func songs(allowSensitive: Bool) throws -> [Song] {
@@ -242,14 +272,17 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
 
     func insert(genre newGenre: MusicGenre) throws {
         didCallInsertGenre = true
+        insertedGenreIds.append(newGenre.id)
     }
 
     func update(genre updatedGenre: MusicGenre) throws {
         didCallUpdateGenre = true
+        updatedGenreIds.append(updatedGenre.id)
     }
 
     func delete(genreId: String) throws {
         didCallDeleteGenre = true
+        deletedGenreIds.append(genreId)
     }
 
     func musicGenre(withId genreId: String) throws -> MusicGenre? {
@@ -297,6 +330,17 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
         } else {
             return "all"
         }
+    }
+
+    // ContentSnapshot
+
+    func localContentIds() throws -> LocalContentIds {
+        localContentIdsValue
+    }
+
+    func performInTransaction(_ block: () throws -> Void) throws {
+        transactionCount += 1
+        try block()
     }
 
     // SyncLog

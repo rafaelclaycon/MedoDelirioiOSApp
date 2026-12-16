@@ -9,6 +9,12 @@ import Foundation
 
 extension APIClient {
 
+    /// Throws `APIClientError.resourceNotFound` on a server from before the snapshot existed.
+    func contentSnapshot() async throws -> ContentSnapshot {
+        let url = URL(string: serverPath + "v4/content-snapshot")!
+        return try await get(from: url)
+    }
+
     func fetchUpdateEvents(from lastDate: String) async throws -> [UpdateEvent] {
         let url = URL(string: serverPath + "v3/update-events/\(lastDate)")!
 

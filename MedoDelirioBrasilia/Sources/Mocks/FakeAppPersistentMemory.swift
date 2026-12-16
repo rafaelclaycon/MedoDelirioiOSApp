@@ -30,6 +30,16 @@ final class FakeAppPersistentMemory: AppPersistentMemoryProtocol {
     func setLastUpdateAttempt(to newValue: String) {
         lastUpdateAttempt = newValue
     }
+
+    var contentSyncCursorValue: String?
+
+    func contentSyncCursor() -> String? {
+        contentSyncCursorValue
+    }
+
+    func setContentSyncCursor(_ newValue: String) {
+        contentSyncCursorValue = newValue
+    }
     
     private var internalRecentSearches: [String] = []
 

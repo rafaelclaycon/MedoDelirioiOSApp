@@ -70,6 +70,12 @@ internal protocol LocalDatabaseProtocol {
     func unsuccessfulUpdates() throws -> [UpdateEvent]
     func exists(withId updateEventId: UUID) throws -> Bool
     func dateTimeOfLastUpdate() -> String
+
+    // ContentSnapshot
+    func localContentIds() throws -> LocalContentIds
+    /// Runs `block` in one SQLite transaction: thousands of writes take a fraction of a second
+    /// instead of one disk sync each, and a failure leaves nothing half applied.
+    func performInTransaction(_ block: () throws -> Void) throws
     func hasDeletionEvent(forContentId contentId: String, after dateTime: String) throws -> Bool
 
     // SyncLog

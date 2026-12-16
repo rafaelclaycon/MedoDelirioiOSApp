@@ -137,7 +137,19 @@ extension ContentUpdateService {
 
         do {
             let didHaveAnyLocalUpdates = try await retryLocal()
-            let didHaveAnyRemoteUpdates = try await syncDataWithServer()
+
+            let didHaveAnyRemoteUpdates: Bool
+            switch try await syncFromSnapshotIfNeeded() {
+            case .notNeeded:
+                didHaveAnyRemoteUpdates = try await syncDataWithServer()
+            case .completed(let didChangeContent):
+                let didHaveEvents = try await syncDataWithServer()
+                didHaveAnyRemoteUpdates = didChangeContent || didHaveEvents
+            case .incomplete(let didChangeContent):
+                // No cursor was saved, so asking for events now would replay every one since
+                // 2023. The next run applies the snapshot again, skipping what's done.
+                didHaveAnyRemoteUpdates = didChangeContent
+            }
 
             lastRunWasInterrupted = isCancellationRequested
 
@@ -163,6 +175,12 @@ extension ContentUpdateService {
             isUpdating = false
             updateStartTime = nil
             return true // Error counts as "something happened" - show toast
+        } catch ContentUpdateError.emptySnapshot {
+            logger.updateError("O servidor enviou uma lista de conteúdos sem nenhum som. Nada foi alterado.")
+            lastUpdateStatus = .updateError
+            isUpdating = false
+            updateStartTime = nil
+            return true
         } catch ContentUpdateError.errorInsertingUpdateEvent(let updateEventId) {
             logger.updateError("Erro ao tentar inserir UpdateEvent no banco de dados.", updateEventId: updateEventId)
             lastUpdateStatus = .updateError
@@ -211,7 +229,7 @@ extension ContentUpdateService {
     }
 
     private func retrieveServerUpdates() async throws -> Int {
-        let lastUpdateDate = localDatabase.dateTimeOfLastUpdate()
+        let lastUpdateDate = syncCursor()
         // The server only sorts dated requests; a first sync ("all") comes back unordered.
         serverUpdates = try await getUpdates(from: lastUpdateDate).sorted { $0.dateTime < $1.dateTime }
 
@@ -465,6 +483,268 @@ extension ContentUpdateService {
                 "Erro ao tentar remover \(updateEvent.mediaType.description) - \(updateEvent.contentId): \(error.localizedDescription)",
                 updateEventId: updateEvent.id.uuidString
             )
+        }
+    }
+}
+
+// MARK: - First Sync From a Snapshot
+
+extension ContentUpdateService {
+
+    enum SnapshotSyncResult: Equatable {
+        /// The device has synced before, or the server has no snapshot: sync from events.
+        case notNeeded
+        /// Everything applied and the cursor saved: continue with the events after it.
+        case completed(didChangeContent: Bool)
+        /// Some files failed or the run was cancelled. No cursor is saved, so the next run
+        /// applies the snapshot again; what's already on the device is skipped.
+        case incomplete(didChangeContent: Bool)
+    }
+
+    /// How many files a first sync downloads at once.
+    static let concurrentDownloads = 4
+
+    private enum FileDownload {
+        case newSound(Sound)
+        case newSong(Song)
+        /// Content whose bundled file was replaced on the server.
+        case replacedSound(id: String)
+        case replacedSong(id: String)
+    }
+
+    private struct SnapshotChanges {
+        var newSounds = [Sound]()
+        var newSongs = [Song]()
+        var deletedSoundIds = [String]()
+        var deletedSongIds = [String]()
+        var otherInsertsAndDeletes = 0
+    }
+
+    /// Where to ask for events from: the newest stored event, or the snapshot's cursor when
+    /// that is newer. "all" only before the first sync.
+    private func syncCursor() -> String {
+        let lastEventDate = localDatabase.dateTimeOfLastUpdate()
+        guard let snapshotCursor = appMemory.contentSyncCursor() else {
+            return lastEventDate
+        }
+        guard lastEventDate != "all" else {
+            return snapshotCursor
+        }
+        return max(lastEventDate, snapshotCursor)
+    }
+
+    /// Replaces the first sync's replay of every event since 2023 (over a thousand requests,
+    /// one at a time) with one request for the snapshot, plus the files the device is missing.
+    private func syncFromSnapshotIfNeeded() async throws -> SnapshotSyncResult {
+        guard syncCursor() == "all" else {
+            return .notNeeded
+        }
+
+        let snapshot: ContentSnapshot
+        do {
+            snapshot = try await apiClient.contentSnapshot()
+        } catch APIClientError.resourceNotFound {
+            return .notNeeded
+        }
+        guard !snapshot.sounds.isEmpty else {
+            throw ContentUpdateError.emptySnapshot
+        }
+
+        let changes = try applyMetadata(of: snapshot, over: try localDatabase.localContentIds())
+
+        for id in changes.deletedSoundIds {
+            try? fileManager.removeSoundFile(id: id)
+        }
+        for id in changes.deletedSongIds {
+            try? fileManager.removeSongFile(id: id)
+        }
+
+        let downloads = try filesToDownload(for: snapshot, changes: changes)
+        let (succeeded, failed) = await download(downloads)
+
+        let didChangeContent = succeeded > 0
+            || !changes.deletedSoundIds.isEmpty
+            || !changes.deletedSongIds.isEmpty
+            || changes.otherInsertsAndDeletes > 0
+
+        guard failed == 0, !isCancellationRequested else {
+            logger.updateError("Sincronização inicial incompleta: \(failed) de \(downloads.count) arquivos não baixados. Continua na próxima atualização.")
+            return .incomplete(didChangeContent: didChangeContent)
+        }
+
+        if let cursor = snapshot.cursor {
+            appMemory.setContentSyncCursor(cursor)
+        }
+        logger.updateSuccess("Sincronização inicial concluída: \(succeeded) arquivos baixados, \(changes.deletedSoundIds.count + changes.deletedSongIds.count) removidos.")
+        return .completed(didChangeContent: didChangeContent)
+    }
+
+    /// Brings every row in line with the snapshot in one transaction: updates what the device
+    /// has, adds authors and genres it doesn't, and deletes what the server no longer lists.
+    /// New sounds and songs wait for their files, like in `createResource(for:)`.
+    private func applyMetadata(of snapshot: ContentSnapshot, over local: LocalContentIds) throws -> SnapshotChanges {
+        var changes = SnapshotChanges()
+
+        try localDatabase.performInTransaction {
+            for genre in snapshot.musicGenres {
+                if local.musicGenres.contains(genre.id) {
+                    try localDatabase.update(genre: genre)
+                } else {
+                    try localDatabase.insert(genre: genre)
+                    changes.otherInsertsAndDeletes += 1
+                }
+            }
+            for id in local.musicGenres.subtracting(snapshot.musicGenres.map(\.id)) {
+                try localDatabase.delete(genreId: id)
+                changes.otherInsertsAndDeletes += 1
+            }
+
+            for author in snapshot.authors {
+                if local.authors.contains(author.id) {
+                    try localDatabase.update(author: author)
+                } else {
+                    try localDatabase.insert(author: author)
+                    changes.otherInsertsAndDeletes += 1
+                }
+            }
+            for id in local.authors.subtracting(snapshot.authors.map(\.id)) {
+                try localDatabase.delete(authorId: id)
+                changes.otherInsertsAndDeletes += 1
+            }
+
+            for sound in snapshot.sounds {
+                if local.sounds.contains(sound.id) {
+                    try localDatabase.update(sound: sound)
+                } else {
+                    changes.newSounds.append(sound)
+                }
+            }
+            for id in local.sounds.subtracting(snapshot.sounds.map(\.id)) {
+                try localDatabase.delete(soundId: id)
+                changes.deletedSoundIds.append(id)
+            }
+
+            for song in snapshot.songs {
+                if local.songs.contains(song.id) {
+                    try localDatabase.update(song: song)
+                } else {
+                    changes.newSongs.append(song)
+                }
+            }
+            for id in local.songs.subtracting(snapshot.songs.map(\.id)) {
+                try localDatabase.delete(songId: id)
+                changes.deletedSongIds.append(id)
+            }
+        }
+
+        return changes
+    }
+
+    private func filesToDownload(for snapshot: ContentSnapshot, changes: SnapshotChanges) throws -> [FileDownload] {
+        var downloads = changes.newSounds.map(FileDownload.newSound) + changes.newSongs.map(FileDownload.newSong)
+
+        // Only a copy from the app bundle can be out of date: on a first sync, any file the
+        // device downloaded came from an earlier run of this same snapshot.
+        let replacedIds = snapshot.replacedFileIds ?? []
+        if !replacedIds.isEmpty {
+            downloads += try localDatabase.sounds(withIds: replacedIds)
+                .filter { $0.isFromServer != true }
+                .map { FileDownload.replacedSound(id: $0.id) }
+            downloads += try localDatabase.songs(withIds: replacedIds)
+                .filter { $0.isFromServer != true }
+                .map { FileDownload.replacedSong(id: $0.id) }
+        }
+        return downloads
+    }
+
+    /// Downloads `concurrentDownloads` files at a time, saving each row once its file is in.
+    private func download(_ downloads: [FileDownload]) async -> (succeeded: Int, failed: Int) {
+        guard !downloads.isEmpty else {
+            return (0, 0)
+        }
+
+        totalUpdateCount += downloads.count
+        if updateStartTime == nil {
+            updateStartTime = Date()
+        }
+        reportLongUpdateIfNeeded()
+
+        var succeeded = 0
+        var failed = 0
+        var nextIndex = 0
+
+        // Children report an index, not the download itself, so nothing they return has to
+        // be Sendable. They run on the main actor but spend their time awaiting the network.
+        await withTaskGroup(of: (Int, Error?).self) { group in
+            while nextIndex < min(Self.concurrentDownloads, downloads.count) {
+                let index = nextIndex
+                group.addTask { @MainActor in (index, await self.fetchFile(for: downloads[index])) }
+                nextIndex += 1
+            }
+
+            while let (index, error) = await group.next() {
+                do {
+                    if let error {
+                        throw error
+                    }
+                    try save(downloads[index])
+                    succeeded += 1
+                } catch {
+                    failed += 1
+                    logger.updateError("Erro ao baixar \(describe(downloads[index])): \(error.localizedDescription)")
+                }
+                processedUpdateNumber += 1
+
+                if !isCancellationRequested, nextIndex < downloads.count {
+                    let index = nextIndex
+                    group.addTask { @MainActor in (index, await self.fetchFile(for: downloads[index])) }
+                    nextIndex += 1
+                }
+            }
+        }
+
+        // Cancelled before starting some: they count as not downloaded.
+        failed += downloads.count - nextIndex
+        return (succeeded, failed)
+    }
+
+    private func fetchFile(for download: FileDownload) async -> Error? {
+        do {
+            switch download {
+            case .newSound(let sound):
+                try await fileManager.downloadSound(withId: sound.id)
+            case .replacedSound(let id):
+                try await fileManager.downloadSound(withId: id)
+            case .newSong(let song):
+                try await fileManager.downloadSong(withId: song.id)
+            case .replacedSong(let id):
+                try await fileManager.downloadSong(withId: id)
+            }
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func save(_ download: FileDownload) throws {
+        switch download {
+        case .newSound(let sound):
+            try localDatabase.insert(sound: sound)
+        case .newSong(let song):
+            try localDatabase.insert(song: song)
+        case .replacedSound(let id):
+            try localDatabase.setIsFromServer(to: true, onSoundId: id)
+        case .replacedSong(let id):
+            try localDatabase.setIsFromServer(to: true, onSongId: id)
+        }
+    }
+
+    private func describe(_ download: FileDownload) -> String {
+        switch download {
+        case .newSound(let sound): "o som \(sound.id)"
+        case .newSong(let song): "a música \(song.id)"
+        case .replacedSound(let id): "o arquivo novo do som \(id)"
+        case .replacedSong(let id): "o arquivo novo da música \(id)"
         }
     }
 }

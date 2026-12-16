@@ -66,7 +66,24 @@ class FakeAPIClient: APIClientProtocol {
         //
     }
 
+    /// The dates `fetchUpdateEvents(from:)` was called with, in order.
+    var fetchUpdateEventsDates = [String]()
+
+    /// What `contentSnapshot()` returns. Nil answers like a server without the route, so
+    /// tests that don't set it sync from `all`, as before.
+    var contentSnapshotResult: Result<ContentSnapshot, Error>?
+    var contentSnapshotCalls = 0
+
+    func contentSnapshot() async throws -> ContentSnapshot {
+        contentSnapshotCalls += 1
+        guard let contentSnapshotResult else {
+            throw APIClientError.resourceNotFound
+        }
+        return try contentSnapshotResult.get()
+    }
+
     func fetchUpdateEvents(from lastDate: String) async throws -> [MedoDelirio.UpdateEvent] {
+        fetchUpdateEventsDates.append(lastDate)
         switch fetchUpdateEventsResult {
         default:
             return updateEvents
