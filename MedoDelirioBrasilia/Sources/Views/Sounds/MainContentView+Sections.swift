@@ -31,8 +31,7 @@ extension MainContentView {
                     LongUpdateBanner(
                         completedNumber: viewModel.contentUpdateService.processedUpdateNumber,
                         totalUpdateCount: viewModel.contentUpdateService.totalUpdateCount,
-                        estimatedSecondsRemaining: viewModel.contentUpdateService.estimatedSecondsRemaining,
-                        continuesInBackground: ContentUpdateContinuation.isBackgroundContinuationGranted
+                        estimatedSecondsRemaining: viewModel.contentUpdateService.estimatedSecondsRemaining
                     )
                 }
 

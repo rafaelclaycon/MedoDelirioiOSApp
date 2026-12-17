@@ -7,133 +7,113 @@
 
 import SwiftUI
 
+/// Progress for an update big enough to be worth showing: a first install's downloads, or the
+/// backlog of someone who hasn't opened the app in a while. Styled like the transcript banner,
+/// so both downloads read as the same kind of thing.
 struct LongUpdateBanner: View {
 
     let completedNumber: Int
     let totalUpdateCount: Int
     let estimatedSecondsRemaining: TimeInterval?
-    let continuesInBackground: Bool
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Leaving mid-update never loses work — unfinished items are retried — so the version
-    /// for systems without background continuation nudges instead of forbidding.
-    private var instructionText: LocalizedStringKey {
-        if continuesInBackground {
-            return "Novidades estão sendo baixadas. Você **pode sair do app**, a atualização continua."
-        } else {
-            return "Novidades estão sendo baixadas. Deixe o **app aberto** para terminar mais rápido."
-        }
+    private var foreground: Color {
+        colorScheme == .dark ? .primary : .darkestGreen
     }
 
-    private var percentageText: String {
+    private var completed: Int {
+        min(max(completedNumber, 0), totalUpdateCount)
+    }
+
+    /// Only worth saying when the wait is long enough to plan around. Early estimates swing a
+    /// lot, so this also waits for a tenth of the work to be done.
+    static func timeRemainingText(
+        secondsRemaining: TimeInterval?,
+        completed: Int,
+        total: Int
+    ) -> String? {
         guard
-            completedNumber > 0,
-            totalUpdateCount > 0,
-            completedNumber <= totalUpdateCount
-        else { return "" }
-        let percentage: Int = Int((Double(completedNumber) / Double(totalUpdateCount)) * 100)
-        return "\(percentage)%"
-    }
+            let remaining = secondsRemaining,
+            remaining > 60,
+            total > 0,
+            completed * 10 >= total
+        else { return nil }
 
-    private var timeRemainingText: String? {
-        guard let remaining = estimatedSecondsRemaining, remaining > 0 else { return nil }
-
-        if remaining < 60 {
-            return "Menos de 1 minuto restante"
-        } else {
-            let minutes = Int(ceil(remaining / 60))
-            if minutes == 1 {
-                return "Aproximadamente 1 minuto restante"
-            } else {
-                return "Aproximadamente \(minutes) minutos restantes"
-            }
-        }
+        let minutes = Int(ceil(remaining / 60))
+        return "Cerca de \(minutes) minutos restantes"
     }
 
     // MARK: - View Body
 
     var body: some View {
-        HStack(spacing: 15) {
-            Image(systemName: "icloud.and.arrow.down")
-                .resizable()
-                .scaledToFit()
-                .symbolRenderingMode(.hierarchical)
-                .frame(width: .spacing(.huge))
-                .foregroundColor(.green)
-                .symbolEffect(.bounce.up.byLayer, options: .repeat(.periodic(delay: 3.0)))
+        VStack(spacing: .spacing(.small)) {
+            HStack(spacing: .spacing(.small)) {
+                ProgressView()
+                    .controlSize(.small)
 
-            VStack(alignment: .leading, spacing: .spacing(.xSmall)) {
-                Text("Atualização Longa Em Andamento")
-                    .bold()
-                    .multilineTextAlignment(.leading)
+                Text("Baixando novidades")
+                    .font(.subheadline)
 
-                Text(instructionText)
+                Spacer()
+
+                Text("\(completed) de \(totalUpdateCount)")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .monospacedDigit()
+            }
+
+            ProgressView(value: Double(completed), total: Double(max(totalUpdateCount, 1)))
+                .tint(colorScheme == .dark ? .green : .darkestGreen)
+
+            if let timeText = Self.timeRemainingText(
+                secondsRemaining: estimatedSecondsRemaining,
+                completed: completed,
+                total: totalUpdateCount
+            ) {
+                Text(timeText)
+                    .font(.caption)
                     .opacity(0.8)
-                    .font(.callout)
-
-                ProgressView(
-                    percentageText,
-                    value: Double(completedNumber),
-                    total: Double(totalUpdateCount)
-                )
-                .padding(.top, .spacing(.xSmall))
-                .padding(.bottom, .spacing(.xSmall))
-
-                if let timeText = timeRemainingText {
-                    Text(timeText)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding()
+        .foregroundStyle(foreground)
+        .padding(.horizontal, .spacing(.medium))
+        .padding(.vertical, .spacing(.small))
         .background {
-            RoundedRectangle(cornerRadius: .spacing(.medium))
-                .foregroundColor(.gray)
-                .opacity(colorScheme == .dark ? 0.3 : 0.15)
+            RoundedRectangle(cornerRadius: 12)
+                .foregroundColor(.green)
+                .opacity(colorScheme == .dark ? 0.2 : 0.1)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: - Preview
 
-#Preview("Continues In Background") {
+#Preview("First Install") {
     LongUpdateBanner(
-        completedNumber: 3,
-        totalUpdateCount: 12,
-        estimatedSecondsRemaining: 90,
-        continuesInBackground: true
+        completedNumber: 212,
+        totalUpdateCount: 359,
+        estimatedSecondsRemaining: 20
     )
     .padding()
 }
 
-#Preview("Needs App Open") {
+#Preview("Slow Phone") {
     LongUpdateBanner(
-        completedNumber: 3,
-        totalUpdateCount: 12,
-        estimatedSecondsRemaining: 90,
-        continuesInBackground: false
+        completedNumber: 80,
+        totalUpdateCount: 359,
+        estimatedSecondsRemaining: 95
     )
     .padding()
 }
 
-#Preview("Partial - No Time Yet") {
+#Preview("Just Started") {
     LongUpdateBanner(
         completedNumber: 0,
-        totalUpdateCount: 10,
-        estimatedSecondsRemaining: nil,
-        continuesInBackground: true
-    )
-    .padding()
-}
-
-#Preview("Almost Done") {
-    LongUpdateBanner(
-        completedNumber: 9,
-        totalUpdateCount: 10,
-        estimatedSecondsRemaining: 15,
-        continuesInBackground: false
+        totalUpdateCount: 12,
+        estimatedSecondsRemaining: nil
     )
     .padding()
 }
