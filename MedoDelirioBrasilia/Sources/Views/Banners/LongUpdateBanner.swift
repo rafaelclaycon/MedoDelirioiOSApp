@@ -122,7 +122,7 @@ extension LongUpdateBanner {
         var body: some View {
             HStack(spacing: .spacing(.small)) {
                 Image(systemName: "checkmark.circle")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.title2.weight(.semibold))
                     .symbolEffect(.drawOff, isActive: !isCheckDrawn)
 
                 Text("Pronto! Aproveite as suas vírgulas :)")
