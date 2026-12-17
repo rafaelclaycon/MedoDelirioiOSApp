@@ -18,7 +18,8 @@ extension MainContentView {
         @State private var showElectionLiveBanner: Bool = false
         @State private var officialResultsURL = ElectionLiveInfo.defaultOfficialResultsURL
         @State private var showAnniversaryBanner: Bool = false
-        @State private var showDunBanner = !AppPersistentMemory.shared.hasDismissedDunBanner()
+        // Dùn ad, dropped for now.
+        // @State private var showDunBanner = !AppPersistentMemory.shared.hasDismissedDunBanner()
         /// Dev Options' switch: shows the banner whatever the server, the year's data or an
         /// earlier dismissal say.
         @AppStorage(FeatureFlag.retrospective.rawValue) private var isRetrospectiveForced = false
@@ -128,11 +129,12 @@ extension MainContentView {
                     .padding(.top, .spacing(.xxxSmall))
                     .padding(.bottom, .spacing(.xSmall))
 
-                if showDunBanner {
-                    DunBannerView(isBeingShown: $showDunBanner)
-                        .padding(.top, .spacing(.xxxSmall))
-                        .padding(.bottom, .spacing(.xSmall))
-                }
+                // Dùn ad, dropped for now.
+                // if showDunBanner {
+                //     DunBannerView(isBeingShown: $showDunBanner)
+                //         .padding(.top, .spacing(.xxxSmall))
+                //         .padding(.bottom, .spacing(.xSmall))
+                // }
 
                 // Read in the body, so the banner follows the gate when it reopens or closes.
                 if DonationGate.shared.isAllowed, let dynamicBanner {
