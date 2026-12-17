@@ -290,6 +290,51 @@ struct ContentUpdateServiceSnapshotTests {
         #expect(service.processedUpdateNumber == ids.count)
     }
 
+    // MARK: - Banner's done state
+
+    @Test
+    func update_whenALongSnapshotSyncFinishes_shouldMarkTheFinish() async {
+        let ids = (1...ContentUpdateService.longUpdateThreshold).map { "SOUND-\($0)" }
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ids))
+
+        await service.update()
+
+        #expect(service.longUpdateFinishedAt != nil)
+        #expect(!service.isUpdating)
+    }
+
+    @Test
+    func update_whenTheSyncIsShort_shouldNotMarkAFinish() async {
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ["SOUND"]))
+
+        await service.update()
+
+        #expect(service.longUpdateFinishedAt == nil)
+    }
+
+    @Test
+    func update_whenALongSnapshotSyncHasFailedDownloads_shouldNotMarkAFinish() async {
+        let ids = (1...ContentUpdateService.longUpdateThreshold).map { "SOUND-\($0)" }
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ids))
+        fileManager.failingDownloadIds = ["SOUND-1"]
+
+        await service.update()
+
+        #expect(service.longUpdateFinishedAt == nil)
+    }
+
+    @Test
+    func update_whenTheNextRunStarts_shouldClearTheLastFinish() async {
+        let ids = (1...ContentUpdateService.longUpdateThreshold).map { "SOUND-\($0)" }
+        apiClient.contentSnapshotResult = .success(snapshot(sounds: ids))
+        await service.update()
+        #expect(service.longUpdateFinishedAt != nil)
+
+        await service.update()
+
+        #expect(service.longUpdateFinishedAt == nil)
+    }
+
     @Test
     func update_shouldDownloadReplacedFilesOnlyForBundledCopies() async {
         localDatabase.localContentIdsValue = LocalContentIds(sounds: ["BUNDLED", "DOWNLOADED"], songs: ["BUNDLED-SONG"])

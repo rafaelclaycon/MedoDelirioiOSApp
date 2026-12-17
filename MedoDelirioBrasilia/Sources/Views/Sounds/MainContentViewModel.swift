@@ -38,10 +38,33 @@ final class MainContentViewModel {
     var contentUpdateService = ContentUpdateService.shared
     private let syncValues: SyncValues
 
-    var displayLongUpdateBanner: Bool {
+    /// How long the banner's done state stays up before the banner goes away.
+    static let longUpdateFinishDuration: Duration = .seconds(2.5)
+
+    /// The finish whose done state already went away, so it doesn't come back.
+    private var dismissedLongUpdateFinish: Date?
+
+    /// Stays up until the run ends, past the last file, so the banner never drops out
+    /// while the run saves and checks for newer events.
+    private var isLongUpdateRunning: Bool {
         contentUpdateService.isUpdating &&
-        contentUpdateService.totalUpdateCount >= ContentUpdateService.longUpdateThreshold &&
-        contentUpdateService.processedUpdateNumber < contentUpdateService.totalUpdateCount
+        contentUpdateService.totalUpdateCount >= ContentUpdateService.longUpdateThreshold
+    }
+
+    /// Right after a long run gets through everything. Not for one that ended while the app
+    /// was away: coming back later shouldn't greet anyone with a finish they didn't watch.
+    var isShowingLongUpdateFinish: Bool {
+        guard
+            !contentUpdateService.isUpdating,
+            let finishedAt = contentUpdateService.longUpdateFinishedAt,
+            finishedAt != dismissedLongUpdateFinish,
+            Date.now.timeIntervalSince(finishedAt) < 5
+        else { return false }
+        return true
+    }
+
+    var displayLongUpdateBanner: Bool {
+        isLongUpdateRunning || isShowingLongUpdateFinish
     }
 
     // MARK: - Initializer
@@ -117,6 +140,15 @@ extension MainContentViewModel {
             } else {
                 await warmOpenContentUpdate()
             }
+        }
+    }
+
+    /// Lets the done state sit for a moment, then fades the banner away.
+    public func onLongUpdateFinishShown() async {
+        guard let finishedAt = contentUpdateService.longUpdateFinishedAt else { return }
+        try? await Task.sleep(for: Self.longUpdateFinishDuration)
+        withAnimation(.easeOut(duration: 0.4)) {
+            dismissedLongUpdateFinish = finishedAt
         }
     }
 

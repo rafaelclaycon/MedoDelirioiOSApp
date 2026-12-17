@@ -31,8 +31,14 @@ extension MainContentView {
                     LongUpdateBanner(
                         completedNumber: viewModel.contentUpdateService.processedUpdateNumber,
                         totalUpdateCount: viewModel.contentUpdateService.totalUpdateCount,
-                        estimatedSecondsRemaining: viewModel.contentUpdateService.estimatedSecondsRemaining
+                        estimatedSecondsRemaining: viewModel.contentUpdateService.estimatedSecondsRemaining,
+                        isFinished: viewModel.isShowingLongUpdateFinish
                     )
+                    .transition(.opacity)
+                    .task(id: viewModel.contentUpdateService.longUpdateFinishedAt) {
+                        guard viewModel.isShowingLongUpdateFinish else { return }
+                        await viewModel.onLongUpdateFinishShown()
+                    }
                 }
 
                 if viewModel.currentViewMode == .all && !hideSoundsBanners {

@@ -62,6 +62,11 @@ class ContentUpdateService: ContentUpdateServiceProtocol {
     /// promptly on return instead of waiting out the usual update-throttling windows.
     public private(set) var lastRunWasInterrupted: Bool = false
 
+    /// When the last run big enough for the banner got through everything. Set in the same
+    /// step that turns `isUpdating` off, so the banner turns into its done state without a
+    /// frame of nothing in between.
+    public private(set) var longUpdateFinishedAt: Date?
+
     public var estimatedSecondsRemaining: TimeInterval? {
         guard let start = updateStartTime,
               processedUpdateNumber > 0,
@@ -130,6 +135,7 @@ extension ContentUpdateService {
         didReportLongUpdate = false
         isCancellationRequested = false
         lastRunWasInterrupted = false
+        longUpdateFinishedAt = nil
 
         // Deliberately unstructured. The content list starts updates from a SwiftUI
         // `.task`, which SwiftUI cancels as soon as that view goes away — switching tabs
@@ -153,6 +159,7 @@ extension ContentUpdateService {
             let didHaveAnyLocalUpdates = try await retryLocal()
 
             let didHaveAnyRemoteUpdates: Bool
+            var didFinishSnapshot = true
             switch try await syncFromSnapshotIfNeeded() {
             case .notNeeded:
                 didHaveAnyRemoteUpdates = try await syncDataWithServer()
@@ -163,9 +170,13 @@ extension ContentUpdateService {
                 // No cursor was saved, so asking for events now would replay every one since
                 // 2023. The next run applies the snapshot again, skipping what's done.
                 didHaveAnyRemoteUpdates = didChangeContent
+                didFinishSnapshot = false
             }
 
             lastRunWasInterrupted = isCancellationRequested
+            if didReportLongUpdate, didFinishSnapshot, !isCancellationRequested {
+                longUpdateFinishedAt = Date.now
+            }
 
             if didHaveAnyLocalUpdates || didHaveAnyRemoteUpdates {
                 logger.updateSuccess("Atualização concluída com sucesso.")
