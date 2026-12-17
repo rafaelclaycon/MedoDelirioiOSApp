@@ -49,14 +49,16 @@ struct LongUpdateBanner: View {
     // MARK: - View Body
 
     var body: some View {
+        // Both stay in the layout and only fade, so the banner keeps its height and nothing
+        // around it moves while it changes.
         ZStack(alignment: .leading) {
-            if isFinished {
-                FinishedRow()
-                    .transition(.opacity)
-            } else {
-                downloadingContent
-                    .transition(.opacity)
-            }
+            downloadingContent
+                .opacity(isFinished ? 0 : 1)
+                .accessibilityHidden(isFinished)
+
+            FinishedRow(isFinished: isFinished)
+                .opacity(isFinished ? 1 : 0)
+                .accessibilityHidden(!isFinished)
         }
         .foregroundStyle(foreground)
         .padding(.horizontal, .spacing(.medium))
@@ -67,7 +69,7 @@ struct LongUpdateBanner: View {
                 .foregroundColor(.green)
                 .opacity(colorScheme == .dark ? 0.2 : 0.1)
         }
-        .animation(.easeInOut(duration: 0.35), value: isFinished)
+        .animation(.easeInOut(duration: 0.4), value: isFinished)
         .accessibilityElement(children: .combine)
     }
 
@@ -109,8 +111,11 @@ struct LongUpdateBanner: View {
 
 extension LongUpdateBanner {
 
-    /// The check draws itself in once the row has faded in.
+    /// Always in the layout, hidden until the banner finishes. The check draws itself in once
+    /// the row is most of the way faded in.
     private struct FinishedRow: View {
+
+        let isFinished: Bool
 
         @State private var isCheckDrawn = false
 
@@ -120,12 +125,16 @@ extension LongUpdateBanner {
                     .font(.subheadline.weight(.semibold))
                     .symbolEffect(.drawOff, isActive: !isCheckDrawn)
 
-                Text("Pronto! Aproveite as suas vírgulas.")
+                Text("Pronto! Aproveite as suas vírgulas. :)")
                     .font(.subheadline)
                     .fontWeight(.medium)
             }
-            .task {
-                try? await Task.sleep(for: .milliseconds(250))
+            .task(id: isFinished) {
+                guard isFinished else {
+                    isCheckDrawn = false
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(300))
                 isCheckDrawn = true
             }
         }

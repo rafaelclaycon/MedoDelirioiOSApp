@@ -105,8 +105,8 @@ extension MainContentViewModel {
         // Always update sync status to stop the spinner
         syncValues.syncStatus = contentUpdateService.lastUpdateStatus
         
-        // Only show toast if there were actual updates
-        if didUpdate {
+        // Only show toast if there were actual updates, and the banner isn't already saying so.
+        if didUpdate, !isShowingLongUpdateFinish {
             let message = syncValues.syncStatus.description
             toast.wrappedValue = Toast(message: message, type: syncValues.syncStatus == .done ? .success : .warning)
         }
@@ -231,8 +231,10 @@ extension MainContentViewModel {
 
         await contentUpdateService.update()
         
-        // Always update sync status and show toast for explicit refresh requests
+        // Always update sync status and show toast for explicit refresh requests, unless the
+        // banner's Pronto is already saying so.
         syncValues.syncStatus = contentUpdateService.lastUpdateStatus
+        guard !isShowingLongUpdateFinish else { return }
         let message = syncValues.syncStatus.description
         toast.wrappedValue = Toast(message: message, type: syncValues.syncStatus == .done ? .success : .warning)
     }
