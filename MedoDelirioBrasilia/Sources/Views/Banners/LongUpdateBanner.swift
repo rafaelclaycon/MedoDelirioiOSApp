@@ -125,7 +125,7 @@ extension LongUpdateBanner {
                     .font(.subheadline.weight(.semibold))
                     .symbolEffect(.drawOff, isActive: !isCheckDrawn)
 
-                Text("Pronto! Aproveite as suas vírgulas. :)")
+                Text("Pronto! Aproveite as suas vírgulas :)")
                     .font(.subheadline)
                     .fontWeight(.medium)
             }
