@@ -380,7 +380,7 @@ titles, a malformed summary, or an episode with no chapters all cause a non-zero
 upload nothing: a malformed file breaks chapters for every user at once, since
 there's only one file.
 
-`--coverage-start` (default `2026-01-01`) is the date shown in the app under
+`--coverage-start` (default `2025-07-01`) is the date shown in the app under
 Settings → Episódios, telling users how far back chapters currently reach. Widen it
 as older episodes get backfilled.
 

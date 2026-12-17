@@ -74,11 +74,11 @@ def main() -> int:
     parser.add_argument("folder", type=Path, help="Folder containing chapters.json.")
     parser.add_argument(
         "--coverage-start",
-        default="2026-01-01",
+        default="2025-07-01",
         help=(
             "Earliest episode publication date covered, YYYY-MM-DD. Shown in the "
             "app's Episódios settings. Widen it as older episodes are backfilled "
-            "(default: 2026-01-01)."
+            "(default: 2025-07-01)."
         ),
     )
     args = parser.parse_args()
