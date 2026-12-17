@@ -112,7 +112,7 @@ struct LongUpdateBanner: View {
 extension LongUpdateBanner {
 
     /// Always in the layout, hidden until the banner finishes. The check draws itself in once
-    /// the row is most of the way faded in.
+    /// the row is most of the way faded in, with the same success haptic as the toast.
     private struct FinishedRow: View {
 
         let isFinished: Bool
@@ -134,8 +134,10 @@ extension LongUpdateBanner {
                     isCheckDrawn = false
                     return
                 }
-                try? await Task.sleep(for: .milliseconds(300))
+                // Gone before the check got its turn: no buzz for a banner nobody sees.
+                guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
                 isCheckDrawn = true
+                HapticFeedback.success()
             }
         }
     }
