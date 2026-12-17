@@ -41,7 +41,8 @@ from pathlib import Path
 
 import summary_from_srt
 
-MODEL = "claude-opus-5"
+MODEL = "claude-opus-5-5"
+EFFORT = "high"
 API_BASE = "https://api.medodelirioios.com/"
 SPREAKER_SHOW = "4711842"
 
@@ -52,11 +53,12 @@ CUE_TIME = re.compile(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->")
 MAX_BATCH_BYTES = 200 * 1024 * 1024
 
 # Calibrated on one measured Opus 5 run: 106,849 chars ≈ 27K input tokens,
-# ~5K output tokens. Used only for the --dry-run estimate.
+# ~5K output tokens. Used only for the --dry-run estimate. Prices are for
+# MODEL (Opus 5.5).
 CHARS_PER_TOKEN = 3.9
 OUTPUT_TOKENS_PER_EPISODE = 5000
-PRICE_IN_PER_MTOK = 5.0
-PRICE_OUT_PER_MTOK = 25.0
+PRICE_IN_PER_MTOK = 4.0
+PRICE_OUT_PER_MTOK = 20.0
 BATCH_DISCOUNT = 0.5
 
 # Same, for --summaries, where the transcript goes as plain text. Derived from
@@ -319,8 +321,10 @@ def submit(args: argparse.Namespace) -> None:
                 "max_tokens": 16000,
                 "system": INSTRUCTIONS,
                 "messages": [{"role": "user", "content": prompt}],
+                "thinking": {"type": "adaptive"},
                 "output_config": {
-                    "format": {"type": "json_schema", "schema": CHAPTER_SCHEMA}
+                    "effort": EFFORT,
+                    "format": {"type": "json_schema", "schema": CHAPTER_SCHEMA},
                 },
             }
         total_chars += len(prompt)

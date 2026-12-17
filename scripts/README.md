@@ -291,8 +291,9 @@ balance; `submit` exits with a top-up message and writes no state file, and `fet
 saves every result it did collect before reporting the failure. Top up and re-run —
 already-written episodes are skipped.
 
-Rough costs on Opus 5 at the batch rate: **~$7 for all of 2026** (62 episodes),
-~$6 for the last 50, ~$3 for the last 25.
+Chapters use Claude Opus 5.5 at effort `high`. Rough costs at the batch rate,
+measured when chapters still ran on Opus 5 (Opus 5.5 is 20% cheaper per token):
+**~$7 for all of 2026** (62 episodes), ~$6 for the last 50, ~$3 for the last 25.
 
 ### `chapters_from_srt.py`
 
@@ -311,13 +312,13 @@ python3 chapters/chapters_from_srt.py 70769288.srt 70769288 chapters.json
 Arguments are positional: the SRT file, the episode ID, and the `chapters.json`
 to merge into. `--dry-run` parses the transcript and reports its size without
 calling the API or spending anything, and `--model` overrides the default
-`claude-opus-5`.
+`claude-opus-5-5`.
 
 Re-doing an episode's chapters keeps its summary, if it has one.
 
 Use it for a single episode, for re-doing one that came out badly, or for testing
 a prompt change before committing to a batch. It costs about **twice** the batch
-rate — roughly 25¢ per episode on Opus 5 — so anything beyond a handful of
+rate (roughly 25¢ per episode on Opus 5, a bit less on Opus 5.5), so anything beyond a handful of
 episodes belongs in `batch_generate_chapters.py`.
 
 It needs `pydantic` as well as `anthropic` (it uses typed structured output,

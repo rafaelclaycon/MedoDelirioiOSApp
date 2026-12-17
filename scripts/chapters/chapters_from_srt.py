@@ -25,9 +25,10 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Claude Opus 5 is the default. Switching to "claude-sonnet-5" is a one-line
-# change and roughly 40% the cost — worth trying first on a single episode.
-MODEL = "claude-opus-5"
+# Claude Opus 5.5, at effort "high" (its default is "medium"; Opus 5, used for
+# the first chapters, defaulted to "high"). Opus 5.5 is 20% cheaper per token.
+MODEL = "claude-opus-5-5"
+EFFORT = "high"
 
 CUE_TIME = re.compile(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->")
 
@@ -117,6 +118,7 @@ def request_chapters(prompt: str, model: str) -> list[tuple[int, str]]:
             thinking={"type": "adaptive"},
             system=INSTRUCTIONS,
             messages=[{"role": "user", "content": prompt}],
+            output_config={"effort": EFFORT},
             output_format=ChapterList,
         )
     except anthropic.APIStatusError as error:
