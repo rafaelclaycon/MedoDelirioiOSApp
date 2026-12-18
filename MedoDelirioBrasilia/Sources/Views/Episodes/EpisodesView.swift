@@ -72,6 +72,8 @@ struct EpisodesView: View {
 
                         if filtered.isEmpty {
                             emptyStateForFilter(selectedFilter)
+                        } else if geometry.size.width >= Self.gridMinimumWidth {
+                            episodeGrid(filtered: filtered, totalCount: episodes.count)
                         } else {
                             List {
                                 ForEach(groupedByYear(filtered)) { group in
@@ -268,35 +270,10 @@ struct EpisodesView: View {
             push(episode)
         }
         .swipeActions(edge: .trailing) {
-            Button {
-                if !playedStore.isPlayed(episode.id) {
-                    progressStore.clear(episodeID: episode.id)
-                    let memory = AppPersistentMemory.shared
-                    memory.setEpisodesCompletedCount(memory.getEpisodesCompletedCount() + 1)
-
-                    if UserSettings().getAutoDeletePlayedEpisodes() {
-                        try? FileManager.default.removeItem(at: EpisodePlayer.localFileURL(for: episode))
-                    }
-                }
-                playedStore.toggle(episode.id)
-            } label: {
-                Label(
-                    playedStore.isPlayed(episode.id) ? "Marcar como Não Finalizado" : "Marcar como Finalizado",
-                    systemImage: playedStore.isPlayed(episode.id) ? "arrow.uturn.backward" : "checkmark"
-                )
-            }
-            .tint(.blue)
+            togglePlayedButton(for: episode)
         }
         .swipeActions(edge: .leading) {
-            Button {
-                favoritesStore.toggle(episode.id)
-            } label: {
-                Label(
-                    favoritesStore.isFavorite(episode.id) ? "Desfavoritar" : "Favoritar",
-                    systemImage: favoritesStore.isFavorite(episode.id) ? "star.slash" : "star"
-                )
-            }
-            .tint(.yellow)
+            toggleFavoriteButton(for: episode)
         }
         .listRowSeparator(.visible)
         .listRowInsets(EdgeInsets(
@@ -313,6 +290,127 @@ struct EpisodesView: View {
     /// the scroll indicator stays on the screen edge.
     private var horizontalRowInset: CGFloat {
         hSizeClass == .regular ? 16 + .spacing(.large) : 16
+    }
+
+    // MARK: - Episode Grid
+
+    /// Below this width the episodes stay a list: it's where two cards of
+    /// `gridCardMinimumWidth`, the gap between them and the regular-width margins just fit.
+    private static let gridMinimumWidth: CGFloat = 2 * gridCardMinimumWidth + gridSpacing + 2 * (16 + .spacing(.large))
+    /// Wide enough that titles and blurbs read like they do in the list, not wrapped short.
+    static let gridCardMinimumWidth: CGFloat = 440
+    static let gridSpacing: CGFloat = 16
+
+    private func episodeGrid(filtered: [PodcastEpisode], totalCount: Int) -> some View {
+        let grid = ScrollView {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: Self.gridCardMinimumWidth), spacing: Self.gridSpacing)],
+                alignment: .leading,
+                spacing: Self.gridSpacing
+            ) {
+                ForEach(groupedByYear(filtered)) { group in
+                    Section {
+                        ForEach(group.episodes) { episode in
+                            episodeCard(for: episode)
+                        }
+                    } header: {
+                        Text(String(group.year))
+                            .font(.title3)
+                            .fontWeight(.bold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, .spacing(.medium))
+                    }
+                }
+            }
+            .padding(.horizontal, horizontalRowInset)
+            .padding(.bottom, .spacing(.large))
+
+            if CommandLine.arguments.contains("-SHOW_MORE_DEV_OPTIONS") {
+                Text("\(totalCount) episodes in DB · \(filtered.count) after filters")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, .spacing(.large))
+            }
+        }
+        .refreshable {
+            async let highlight: Void = highlightStore.reload()
+            await viewModel.onPullToRefresh()
+            await highlight
+        }
+
+        return Group {
+            if #available(iOS 27, *) {
+                grid.swipeActionsContainer()
+            } else {
+                grid
+            }
+        }
+    }
+
+    private func episodeCard(for episode: PodcastEpisode) -> some View {
+        let highlight = highlightStore.highlight(for: episode.id)
+
+        return EpisodeRow(
+            episode: episode,
+            summary: summaryStore.summary(for: episode.id),
+            isFavorite: favoritesStore.isFavorite(episode.id),
+            bookmarkCount: bookmarkStore.bookmarks(for: episode.id).count,
+            progress: progressStore.progress(for: episode.id),
+            isPlayed: playedStore.isPlayed(episode.id),
+            weeklyListeners: popularityStore.weeklyListeners(for: episode.id),
+            highlight: highlight,
+            drawsHighlightOutline: false
+        )
+        .episodeCard(highlight: highlight)
+        .onTapGesture {
+            push(episode)
+        }
+        .contextMenu {
+            toggleFavoriteButton(for: episode)
+            togglePlayedButton(for: episode)
+        }
+        .swipeActions(edge: .trailing) {
+            togglePlayedButton(for: episode)
+        }
+        .swipeActions(edge: .leading) {
+            toggleFavoriteButton(for: episode)
+        }
+    }
+
+    // MARK: - Episode Actions
+
+    private func togglePlayedButton(for episode: PodcastEpisode) -> some View {
+        Button {
+            if !playedStore.isPlayed(episode.id) {
+                progressStore.clear(episodeID: episode.id)
+                let memory = AppPersistentMemory.shared
+                memory.setEpisodesCompletedCount(memory.getEpisodesCompletedCount() + 1)
+
+                if UserSettings().getAutoDeletePlayedEpisodes() {
+                    try? FileManager.default.removeItem(at: EpisodePlayer.localFileURL(for: episode))
+                }
+            }
+            playedStore.toggle(episode.id)
+        } label: {
+            Label(
+                playedStore.isPlayed(episode.id) ? "Marcar como Não Finalizado" : "Marcar como Finalizado",
+                systemImage: playedStore.isPlayed(episode.id) ? "arrow.uturn.backward" : "checkmark"
+            )
+        }
+        .tint(.blue)
+    }
+
+    private func toggleFavoriteButton(for episode: PodcastEpisode) -> some View {
+        Button {
+            favoritesStore.toggle(episode.id)
+        } label: {
+            Label(
+                favoritesStore.isFavorite(episode.id) ? "Desfavoritar" : "Favoritar",
+                systemImage: favoritesStore.isFavorite(episode.id) ? "star.slash" : "star"
+            )
+        }
+        .tint(.yellow)
     }
 
     // MARK: - Grouping & Filtering
@@ -411,6 +509,8 @@ extension EpisodesView {
         var weeklyListeners: Int?
         /// The episode the server picked to dress up, if this is it.
         var highlight: EpisodeHighlightStore.Highlight?
+        /// Off in the grid, where the card around the row draws the highlight on its own edge.
+        var drawsHighlightOutline: Bool = true
 
         private var hasProgress: Bool {
             guard let progress else { return false }
@@ -500,7 +600,7 @@ extension EpisodesView {
             }
             .padding(.vertical, .spacing(.small))
             .opacity(isPlayed ? 0.5 : 1.0)
-            .episodeHighlight(highlight)
+            .episodeHighlight(drawsHighlightOutline ? highlight : nil)
         }
 
     }
@@ -588,6 +688,36 @@ private struct EpisodePlayerAlerts: View {
             } message: {
                 Text(player.playerError ?? "")
             }
+    }
+}
+
+// MARK: - Episode Card
+
+extension View {
+
+    /// Wraps an `EpisodeRow` in the card the wide-layout grid shows: just an outline, no fill,
+    /// to keep the grid light. Fills its grid row, so cards side by side share a height, and
+    /// draws an episode highlight on the card's edge, over the outline.
+    func episodeCard(highlight: EpisodeHighlightStore.Highlight?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+
+        return self
+            .padding(.horizontal, .spacing(.medium))
+            .padding(.vertical, .spacing(.xxxSmall))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .overlay {
+                shape.strokeBorder(Color(.separator), lineWidth: 1)
+
+                if let highlight {
+                    EpisodeHighlightBackground(style: highlight.style)
+                    EpisodeHighlightParticles(style: highlight.style)
+                        .clipShape(shape)
+                }
+            }
+            .contentShape(.interaction, shape)
+            .contentShape(.contextMenuPreview, shape)
+            .contentShape(.hoverEffect, shape)
+            .hoverEffect(.highlight)
     }
 }
 
