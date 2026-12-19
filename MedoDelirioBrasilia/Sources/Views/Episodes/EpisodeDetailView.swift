@@ -17,6 +17,8 @@ struct EpisodeDetailView: View {
     @Environment(EpisodeBookmarkStore.self) private var bookmarkStore
     @Environment(EpisodePopularityStore.self) private var popularityStore
 
+    @AppStorage(FeatureFlag.episodeCollections.rawValue) private var isCollectionsEnabled = false
+
     @State private var editingBookmark: EpisodeBookmark?
     @State private var bookmarksSortAscending: Bool = true
     @State private var showDeleteConfirmation: Bool = false
@@ -337,7 +339,8 @@ struct EpisodeDetailView: View {
 
     /// The collections this episode is part of, to read it alongside the rest of its story.
     private var collections: [EpisodeCollection] {
-        EpisodeCollection.drafts.filter { $0.episodeIds.contains(episode.id) }
+        guard isCollectionsEnabled else { return [] }
+        return EpisodeCollection.drafts.filter { $0.episodeIds.contains(episode.id) }
     }
 
     private static func formatTimeRemaining(_ remaining: TimeInterval) -> String {

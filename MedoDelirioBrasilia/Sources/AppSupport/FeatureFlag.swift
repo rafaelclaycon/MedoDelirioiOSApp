@@ -13,6 +13,7 @@ enum FeatureFlag: String, CaseIterable {
     case retrospective = "featureFlag_retrospective"
     case alwaysShowEpisodeInvitation = "featureFlag_alwaysShowEpisodeInvitation"
     case followTheMoney = "featureFlag_followTheMoney"
+    case episodeCollections = "featureFlag_episodeCollections"
 
     var displayName: String {
         switch self {
@@ -24,6 +25,8 @@ enum FeatureFlag: String, CaseIterable {
             return "Convite para Episódios sempre visível"
         case .followTheMoney:
             return "Siga o Dinheiro"
+        case .episodeCollections:
+            return "Coleções de Episódios"
         }
     }
 
@@ -37,6 +40,8 @@ enum FeatureFlag: String, CaseIterable {
             return "Mostra o convite para ouvir um episódio em Vírgulas, Suas Tendências e Seu Mês mesmo para quem já ouviu ou fechou o card."
         case .followTheMoney:
             return "Mostra o banner da campanha Siga o Dinheiro em Vírgulas. Desligada, o banner não aparece para ninguém."
+        case .episodeCollections:
+            return "Mostra o chip Coleções em Episódios e, na tela de um episódio, as coleções de que ele faz parte."
         }
     }
 

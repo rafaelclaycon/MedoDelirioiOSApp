@@ -29,6 +29,12 @@ struct EpisodesView: View {
     @State private var showEpisodeNotificationsBanner = true
     @State private var showNotificationSettings = false
 
+    @AppStorage(FeatureFlag.episodeCollections.rawValue) private var isCollectionsEnabled = false
+
+    private var filterOptions: [EpisodeFilterOption] {
+        isCollectionsEnabled ? EpisodeFilterOption.allCases : EpisodeFilterOption.allCases.filter { $0 != .collections }
+    }
+
     // MARK: - View Body
 
     var body: some View {
@@ -52,7 +58,7 @@ struct EpisodesView: View {
                 } else {
                     VStack(spacing: 0) {
                         ContentModePicker(
-                            options: EpisodeFilterOption.allCases,
+                            options: filterOptions,
                             selected: $selectedFilter,
                             allowScrolling: true
                         )
@@ -188,6 +194,12 @@ struct EpisodesView: View {
                     }
                     .accessibilityLabel("Ordenar episódios")
                 }
+            }
+        }
+        // Turning the flag off while the collections show leaves no chip selected otherwise.
+        .onChange(of: isCollectionsEnabled) { _, isEnabled in
+            if !isEnabled, selectedFilter == .collections {
+                selectedFilter = .all
             }
         }
         .oneTimeTask {
