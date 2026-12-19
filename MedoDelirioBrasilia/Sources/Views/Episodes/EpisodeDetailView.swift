@@ -328,7 +328,16 @@ struct EpisodeDetailView: View {
                     .padding(.top, .spacing(.xxxSmall))
                     .fadeInOnAppear()
             }
+
+            ForEach(collections) { collection in
+                EpisodeCollectionLink(collection: collection)
+            }
         }
+    }
+
+    /// The collections this episode is part of, to read it alongside the rest of its story.
+    private var collections: [EpisodeCollection] {
+        EpisodeCollection.drafts.filter { $0.episodeIds.contains(episode.id) }
     }
 
     private static func formatTimeRemaining(_ remaining: TimeInterval) -> String {
@@ -781,6 +790,34 @@ private struct WeeklyListenersButton: View {
         } message: {
             Text("Quantas pessoas deram play neste episódio pelo app Medo e Delírio nos últimos 7 dias.\n\nQuem ouviu no Spotify, Apple Podcasts ou em outras plataformas não entra nessa conta, então o público real é bem maior.")
         }
+    }
+}
+
+// MARK: - Collection Link
+
+private struct EpisodeCollectionLink: View {
+
+    let collection: EpisodeCollection
+
+    @Environment(\.push) private var push
+
+    var body: some View {
+        Button {
+            push(GeneralNavigationDestination.episodeCollection(collection))
+        } label: {
+            HStack(spacing: .spacing(.xxxSmall)) {
+                Image(systemName: "books.vertical.fill")
+                    .foregroundStyle(.secondary)
+                Text(collection.title)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .fontWeight(.medium)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Coleção \(collection.title)")
     }
 }
 

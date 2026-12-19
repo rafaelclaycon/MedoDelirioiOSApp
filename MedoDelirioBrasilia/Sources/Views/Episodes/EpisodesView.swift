@@ -70,7 +70,12 @@ struct EpisodesView: View {
                         TranscriptDownloadBannerView()
                             .padding([.top, .horizontal], .spacing(.medium))
 
-                        if filtered.isEmpty {
+                        if selectedFilter == .collections {
+                            EpisodeCollectionsGrid(
+                                collections: EpisodeCollection.drafts,
+                                featuredID: EpisodeCollection.featuredDraftID
+                            )
+                        } else if filtered.isEmpty {
                             emptyStateForFilter(selectedFilter)
                         } else if geometry.size.width >= Self.gridMinimumWidth {
                             episodeGrid(filtered: filtered, totalCount: episodes.count)
@@ -145,41 +150,44 @@ struct EpisodesView: View {
                 .accessibilityLabel("Configurações de notificações")
             }
 
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    ForEach(EpisodePlaybackStateFilter.allCases, id: \.self) { state in
-                        Button {
-                            togglePlaybackState(state)
-                        } label: {
-                            Label(
-                                state.displayName,
-                                systemImage: activePlaybackStates.contains(state) ? "checkmark.circle.fill" : "circle"
-                            )
+            // Neither filtering nor sorting applies to the collections themselves.
+            if selectedFilter != .collections {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        ForEach(EpisodePlaybackStateFilter.allCases, id: \.self) { state in
+                            Button {
+                                togglePlaybackState(state)
+                            } label: {
+                                Label(
+                                    state.displayName,
+                                    systemImage: activePlaybackStates.contains(state) ? "checkmark.circle.fill" : "circle"
+                                )
+                            }
                         }
+                    } label: {
+                        Image(
+                            systemName: activePlaybackStates == EpisodePlaybackStateFilter.allSet
+                                ? "line.3.horizontal.decrease.circle"
+                                : "line.3.horizontal.decrease.circle.fill"
+                        )
                     }
-                } label: {
-                    Image(
-                        systemName: activePlaybackStates == EpisodePlaybackStateFilter.allSet
-                            ? "line.3.horizontal.decrease.circle"
-                            : "line.3.horizontal.decrease.circle.fill"
-                    )
+                    .accessibilityLabel("Filtrar por estado")
                 }
-                .accessibilityLabel("Filtrar por estado")
-            }
 
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Ordenação", selection: $sortAscending) {
-                        Text("Mais Recentes no Topo")
-                            .tag(false)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("Ordenação", selection: $sortAscending) {
+                            Text("Mais Recentes no Topo")
+                                .tag(false)
 
-                        Text("Mais Antigos no Topo")
-                            .tag(true)
+                            Text("Mais Antigos no Topo")
+                                .tag(true)
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down")
                     }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down")
+                    .accessibilityLabel("Ordenar episódios")
                 }
-                .accessibilityLabel("Ordenar episódios")
             }
         }
         .oneTimeTask {
@@ -240,6 +248,9 @@ struct EpisodesView: View {
                 Text("Use o botão de marcador na tela Reproduzindo para guardar momentos importantes.")
                     .padding(.top, .spacing(.nano))
             }
+
+        case .collections:
+            EmptyView()
         }
     }
 
@@ -437,6 +448,9 @@ struct EpisodesView: View {
             episodes.filter { favoritesStore.isFavorite($0.id) }
         case .bookmarked:
             episodes.filter { bookmarkStore.episodeIdsWithBookmarks().contains($0.id) }
+        case .collections:
+            // Shows the collections instead, never this list.
+            episodes
         }
 
         let allSelected = activePlaybackStates == EpisodePlaybackStateFilter.allSet
@@ -693,20 +707,31 @@ private struct EpisodePlayerAlerts: View {
 
 // MARK: - Episode Card
 
+/// The outlined card shared by episodes and collections on wide layouts.
+enum EpisodeCardStyle {
+
+    static let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+
+    /// Just an outline, no fill, to keep a grid of cards light.
+    static var outline: some View {
+        shape.strokeBorder(Color(.separator), lineWidth: 1)
+    }
+}
+
 extension View {
 
     /// Wraps an `EpisodeRow` in the card the wide-layout grid shows: just an outline, no fill,
     /// to keep the grid light. Fills its grid row, so cards side by side share a height, and
     /// draws an episode highlight on the card's edge, over the outline.
     func episodeCard(highlight: EpisodeHighlightStore.Highlight?) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = EpisodeCardStyle.shape
 
         return self
             .padding(.horizontal, .spacing(.medium))
             .padding(.vertical, .spacing(.xxxSmall))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .overlay {
-                shape.strokeBorder(Color(.separator), lineWidth: 1)
+                EpisodeCardStyle.outline
 
                 if let highlight {
                     EpisodeHighlightBackground(style: highlight.style)

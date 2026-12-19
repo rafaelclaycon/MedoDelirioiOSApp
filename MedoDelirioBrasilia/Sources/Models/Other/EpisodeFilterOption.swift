@@ -9,7 +9,7 @@ import Foundation
 
 enum EpisodeFilterOption: CaseIterable, FilterOption {
 
-    case all, favorites, bookmarked
+    case all, favorites, bookmarked, collections
 
     var id: String { displayName }
 
@@ -18,6 +18,7 @@ enum EpisodeFilterOption: CaseIterable, FilterOption {
         case .all: "Todos"
         case .favorites: "Favoritos"
         case .bookmarked: "Com Marcadores"
+        case .collections: "Coleções"
         }
     }
 
@@ -29,6 +30,8 @@ enum EpisodeFilterOption: CaseIterable, FilterOption {
             "star.fill"
         case .bookmarked:
             "bookmark.fill"
+        case .collections:
+            "books.vertical.fill"
         }
     }
 }

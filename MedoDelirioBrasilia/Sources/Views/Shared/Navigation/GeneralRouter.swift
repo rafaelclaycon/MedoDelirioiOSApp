@@ -13,6 +13,7 @@ enum GeneralNavigationDestination: Hashable {
     case reactionDetail(Reaction)
     case folderDetail(UserFolder)
     case episodeDetail(PodcastEpisode)
+    case episodeCollection(EpisodeCollection)
 }
 
 enum SearchNavigationDestination: Hashable {
@@ -71,6 +72,9 @@ struct GeneralRouter: View {
 
         case .episodeDetail(let episode):
             EpisodeDetailView(episode: episode)
+
+        case .episodeCollection(let collection):
+            EpisodeCollectionView(collection: collection)
         }
     }
 }

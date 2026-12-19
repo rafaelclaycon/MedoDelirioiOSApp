@@ -780,6 +780,10 @@ struct MainView: View {
                 .navigationDestination(for: PodcastEpisode.self) { episode in
                     EpisodeDetailView(episode: episode)
                 }
+                // Collections, and the episodes opened from them.
+                .navigationDestination(for: GeneralNavigationDestination.self) { screen in
+                    GeneralRouter(destination: screen, contentRepository: contentRepository)
+                }
         }
         // Episode toasts that start outside Episodes, like a handoff.
         .topToast($episodesToast)
