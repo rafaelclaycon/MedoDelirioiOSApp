@@ -51,6 +51,10 @@ extension UserSettings {
         return Int(value as! Int)
     }
 
+    func getEnableUsageData() -> Bool {
+        userDefaults.object(forKey: "enableUsageData") as? Bool ?? true
+    }
+
     func getEnableTrends() -> Bool {
         guard let value = userDefaults.object(forKey: "enableTrends") else {
             return true
@@ -175,6 +179,10 @@ extension UserSettings {
         userDefaults.set(newValue, forKey: "songSortOption")
     }
     
+    func setEnableUsageData(to newValue: Bool) {
+        userDefaults.set(newValue, forKey: "enableUsageData")
+    }
+
     func setEnableTrends(to newValue: Bool) {
         userDefaults.set(newValue, forKey: "enableTrends")
     }

@@ -16,21 +16,26 @@ protocol AnalyticsServiceProtocol {
 final class AnalyticsService: AnalyticsServiceProtocol {
 
     private let apiClient: APIClientProtocol
+    private let isEnabled: () -> Bool
 
     // MARK: - Initializer
 
     init(
-        apiClient: APIClientProtocol = APIClient.shared
+        apiClient: APIClientProtocol = APIClient.shared,
+        isEnabled: @escaping () -> Bool = { UsageData.isEnabled }
     ) {
         self.apiClient = apiClient
+        self.isEnabled = isEnabled
     }
 
-    /// Every event is also left as a crash breadcrumb (`Breadcrumbs`).
+    /// Every event is also left as a crash breadcrumb (`Breadcrumbs`), which only goes
+    /// anywhere as part of a crash report. With usage data off, that's all that happens.
     func send(
         originatingScreen: String = "",
         action: String
     ) async {
         Breadcrumbs.leave(originatingScreen.isEmpty ? action : "\(originatingScreen): \(action)")
+        guard isEnabled() else { return }
         do {
             let usageMetric = await UsageMetric(
                 customInstallId: AppPersistentMemory.shared.customInstallId,
@@ -56,6 +61,7 @@ final class AnalyticsService: AnalyticsServiceProtocol {
     ) async {
         // Without the folder's name: people name their own folders.
         Breadcrumbs.leave("\(currentScreen): \(action)")
+        guard isEnabled() else { return }
         do {
             let usageMetric = UsageMetric(
                 customInstallId: AppPersistentMemory.shared.customInstallId,

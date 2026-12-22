@@ -14,6 +14,7 @@ private let logger = os.Logger(subsystem: "com.rafaelschmitt.MedoDelirioBrasilia
 struct MainView: View {
 
     @Environment(\.scenePhase) private var scenePhase
+    @State private var hasReportedOpening = false
     @Environment(\.horizontalSizeClass) private var hSizeClass
     @Environment(TranscriptDownloadService.self) private var transcriptDownloadService
     @Environment(ChapterDownloadService.self) private var chapterDownloadService
@@ -362,6 +363,7 @@ struct MainView: View {
         }
         .onAppear {
             episodePlayer.setSceneActive(scenePhase == .active)
+            if scenePhase == .active { reportOpening() }
             episodePlayer.progressStore = episodeProgressStore
             episodePlayer.bookmarkStore = episodeBookmarkStore
             episodePlayer.listenStore = episodeListenStore
@@ -415,6 +417,11 @@ struct MainView: View {
         }
         .onChange(of: scenePhase) { _, newPhase in
             episodePlayer.setSceneActive(newPhase == .active)
+            if newPhase == .active {
+                reportOpening()
+            } else if newPhase == .background {
+                hasReportedOpening = false
+            }
             // Coming back picks up what other devices changed meanwhile (and anything
             // missed while sync was off in Settings). Leaving sends what changed here,
             // right away rather than scheduled, while the app still gets to run.
@@ -905,6 +912,14 @@ struct MainView: View {
     /// Goes to a tab in whichever layout is showing. Both selections move, so the right
     /// tab is still selected if the window changes layout afterwards.
     ///
+    /// Once per visit: control center and alerts also make the scene inactive and active
+    /// again, but only leaving the app starts another one.
+    private func reportOpening() {
+        guard !hasReportedOpening else { return }
+        hasReportedOpening = true
+        Task { await AnalyticsService().send(originatingScreen: "MainView", action: "didOpenApp") }
+    }
+
     /// On the tab bar, `soundsMode` picks the section inside Vírgulas. The sidebar has
     /// its own item for each section, and its Vírgulas list would otherwise switch to
     /// that section too and stay there.

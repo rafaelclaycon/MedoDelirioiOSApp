@@ -25,10 +25,12 @@ struct StandaloneSearchView: View {
     @State private var transcriptSearchTask: Task<Void, Never>?
     @State private var isSearching = false
     @State private var isSearchingTranscripts = false
+    @State private var tracker = SearchTracker()
 
     @Environment(TranscriptDownloadService.self) private var transcriptDownloadService
     @Environment(\.push) private var push
     @Environment(\.horizontalSizeClass) private var hSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     private var searchPrompt: String {
         switch searchMode {
@@ -109,6 +111,15 @@ struct StandaloneSearchView: View {
             .task {
                 await loadReactions()
             }
+            .onDisappear {
+                tracker.finish()
+            }
+            .onChange(of: playable?.nowPlayingKeeper) { _, playing in
+                if playing?.isEmpty == false { tracker.resultPlayed() }
+            }
+            .onChange(of: scenePhase) {
+                if scenePhase == .background { tracker.finish() }
+            }
         }
     }
 
@@ -130,6 +141,7 @@ struct StandaloneSearchView: View {
     }
 
     private func runSearch(text: String, mode: SearchMode, debounceMs: Int) {
+        tracker.searchChanged(to: text, mode: mode)
         searchTask?.cancel()
         transcriptSearchTask?.cancel()
         guard !text.isEmpty else {
@@ -151,6 +163,8 @@ struct StandaloneSearchView: View {
             isSearching = false
             if mode == .episodios {
                 startDebouncedTranscriptSearch(text)
+            } else {
+                trackResults(for: text, mode: mode)
             }
         }
     }
@@ -165,7 +179,21 @@ struct StandaloneSearchView: View {
             guard !Task.isCancelled else { return }
             searchResults.episodesMatchingTranscript = results
             isSearchingTranscripts = false
+            trackResults(for: text, mode: .episodios)
         }
+    }
+
+    private func trackResults(for text: String, mode: SearchMode) {
+        // A folder is the person's own, so finding only that means the app didn't have it.
+        var results = searchResults
+        results.folders = nil
+        results.topHits = nil
+        // Without the reactions, it's too early to say that nothing was found.
+        var searchedEverything = true
+        if mode == .virgulas {
+            if case .loaded = searchService.reactionsState {} else { searchedEverything = false }
+        }
+        tracker.resultsShown(for: text, mode: mode, foundResults: !results.noResults || !searchedEverything)
     }
 }
 

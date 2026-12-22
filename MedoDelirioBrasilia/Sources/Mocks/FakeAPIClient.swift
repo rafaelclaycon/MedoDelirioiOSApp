@@ -19,6 +19,7 @@ class FakeAPIClient: APIClientProtocol {
     var shareCountPostError: Error?
     var failShareCountPostAtIndexes = Set<Int>()
     var shareCountPostCalls = 0
+    var postedUsageMetrics = [UsageMetric]()
     var postedBundleIdLogs = [ServerShareBundleIdLog]()
     var shouldFailBundleIdPost = false
     var postedPlayLogBatches = [ServerPlayLogBatch]()
@@ -96,6 +97,9 @@ class FakeAPIClient: APIClientProtocol {
     }
 
     func post<T>(to url: URL, body: T) async throws where T : Encodable {
+        if let metric = body as? UsageMetric {
+            postedUsageMetrics.append(metric)
+        }
         if let log = body as? ServerShareBundleIdLog {
             if shouldFailBundleIdPost {
                 throw APIClientError.unexpectedStatusCode
