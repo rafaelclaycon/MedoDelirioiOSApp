@@ -16,6 +16,7 @@ class FakeAPIClient: APIClientProtocol {
 
     var updateEvents = [UpdateEvent]()
     var shareCountStatsPosted = [ServerShareCountStat]()
+    var shareCountPostError: Error?
     var failShareCountPostAtIndexes = Set<Int>()
     var shareCountPostCalls = 0
     var postedBundleIdLogs = [ServerShareBundleIdLog]()
@@ -54,6 +55,10 @@ class FakeAPIClient: APIClientProtocol {
     }
 
     func post(shareCountStat: ServerShareCountStat) async throws {
+        if let shareCountPostError {
+            shareCountPostCalls += 1
+            throw shareCountPostError
+        }
         if failShareCountPostAtIndexes.contains(shareCountPostCalls) {
             shareCountPostCalls += 1
             throw APIClientError.unexpectedStatusCode

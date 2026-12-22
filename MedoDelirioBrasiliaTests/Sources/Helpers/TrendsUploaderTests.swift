@@ -1,5 +1,5 @@
 //
-//  PlayLogUploaderTests.swift
+//  TrendsUploaderTests.swift
 //  MedoDelirioBrasiliaTests
 //
 
@@ -8,7 +8,7 @@ import Foundation
 @testable import MedoDelirio
 
 @MainActor
-struct PlayLogUploaderTests {
+struct TrendsUploaderTests {
 
     /// Counts uploads, and can hold one open until told to let it finish.
     @MainActor
@@ -36,9 +36,9 @@ struct PlayLogUploaderTests {
 
     private let server = Server()
 
-    private func makeUploader(delay: Duration) -> PlayLogUploader {
+    private func makeUploader(delay: Duration) -> TrendsUploader {
         let server = server
-        return PlayLogUploader(delay: delay, isEnabled: { server.isEnabled }, send: { await server.upload() })
+        return TrendsUploader(delay: delay, isEnabled: { server.isEnabled }, send: { await server.upload() })
     }
 
     /// Waits for `condition`, for up to 5 seconds.
@@ -53,7 +53,7 @@ struct PlayLogUploaderTests {
     func playsCloseTogether_shareOneUpload() async throws {
         let sut = makeUploader(delay: .milliseconds(100))
 
-        for _ in 0..<5 { sut.playWasLogged() }
+        for _ in 0..<5 { sut.somethingWasLogged() }
         #expect(server.uploads == 0)
 
         try await wait { server.uploads > 0 }
@@ -66,9 +66,9 @@ struct PlayLogUploaderTests {
     func aPlayAfterAnUpload_isUploadedToo() async throws {
         let sut = makeUploader(delay: .milliseconds(10))
 
-        sut.playWasLogged()
+        sut.somethingWasLogged()
         try await wait { server.uploads == 1 }
-        sut.playWasLogged()
+        sut.somethingWasLogged()
         try await wait { server.uploads == 2 }
     }
 
@@ -76,7 +76,7 @@ struct PlayLogUploaderTests {
     func leavingTheApp_sendsWithoutWaiting_andOnlyOnce() async throws {
         let sut = makeUploader(delay: .milliseconds(300))
 
-        sut.playWasLogged()
+        sut.somethingWasLogged()
         sut.appDidEnterBackground()
         try await wait { server.uploads == 1 }
 
@@ -115,13 +115,13 @@ struct PlayLogUploaderTests {
         let sut = makeUploader(delay: .milliseconds(50))
         server.isEnabled = false
 
-        sut.playWasLogged()
+        sut.somethingWasLogged()
         await sut.sendNow()
         #expect(server.uploads == 0)
 
         // Turned off while an upload waits.
         server.isEnabled = true
-        sut.playWasLogged()
+        sut.somethingWasLogged()
         server.isEnabled = false
         try await Task.sleep(for: .milliseconds(200))
         #expect(server.uploads == 0)

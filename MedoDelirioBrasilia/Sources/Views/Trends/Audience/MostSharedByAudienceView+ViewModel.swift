@@ -77,10 +77,7 @@ extension MostSharedByAudienceView.ViewModel {
             lastTimePulledDownToRefresh = .now
         }
 
-        // Send user stats and retrieve remote stats
-        let result = await Podium.shared.sendShareCountStatsToServer()
-
-        guard result == .successful || result == .noStatsToSend else {
+        guard await APIClient.shared.serverIsAvailable() else {
             await MainActor.run {
                 self.soundsState = .error("")
                 self.songsState = .error("")
@@ -89,6 +86,10 @@ extension MostSharedByAudienceView.ViewModel {
             }
             return
         }
+
+        // So the rankings already count what this person just shared. They load even if
+        // this fails.
+        await TrendsUploader.shares.sendNow()
 
         await loadSoundsList()
         await loadSongsList()

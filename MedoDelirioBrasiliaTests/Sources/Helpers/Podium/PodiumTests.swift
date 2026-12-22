@@ -93,6 +93,32 @@ class PodiumTests: XCTestCase {
         XCTAssertEqual(apiClientStub.shareCountStatsPosted.count, 1)
     }
 
+    func test_sendShareCountStatsToServer_whenServerIsUnavailable_shouldKeepSharesPending() async {
+        databaseStub.pendingShareStats = ["log-1", "log-2", "log-3"].map {
+            PendingShareCountStat(
+                localLogId: $0,
+                payload: ServerShareCountStat(installId: "i", contentId: "a", contentType: 0, shareCount: 1, dateTime: "2026-01-01T00:00:00.000Z")
+            )
+        }
+        apiClientStub.shareCountPostError = URLError(.notConnectedToInternet)
+
+        let result = await sut.sendShareCountStatsToServer()
+
+        guard case .failed = result else {
+            return XCTFail("Expected failed result without a connection.")
+        }
+        XCTAssertTrue(databaseStub.markedShareLogIds.isEmpty)
+        XCTAssertEqual(apiClientStub.shareCountPostCalls, 1, "Should stop at the first connection error.")
+    }
+
+    /// The server tells old and new versions apart by whether the ID is there.
+    func test_serverShareCountStat_shouldOnlyIncludeTheIdWhenItHasOne() throws {
+        var stat = ServerShareCountStat(installId: "i", contentId: "a", contentType: 0, shareCount: 1, dateTime: "d")
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(stat), as: UTF8.self).contains("\"id\""))
+        stat.id = "X"
+        XCTAssertTrue(String(decoding: try JSONEncoder().encode(stat), as: UTF8.self).contains("\"id\":\"X\""))
+    }
+
     func test_contentTypeShareMapping_shouldMapSongAndSoundCorrectly() {
         XCTAssertEqual(ContentType.shareType(for: .song), .song)
         XCTAssertEqual(ContentType.shareType(for: .sound), .sound)

@@ -82,13 +82,6 @@ extension AppPersistentMemory {
         return Bool(value as! Bool)
     }
 
-    func getLastSendDateOfUserPersonalTrendsToServer() -> Date? {
-        guard let value = userDefaults.object(forKey: "lastSendDateOfUserPersonalTrendsToServer") else {
-            return nil
-        }
-        return Date(timeIntervalSince1970: value as! Double)
-    }
-
     func getFolderBannerWasDismissed() -> Bool {
         guard let value = userDefaults.object(forKey: "folderBannerWasDismissed") else {
             return false
@@ -321,10 +314,6 @@ extension AppPersistentMemory {
         userDefaults.set(newValue, forKey: "hasSentWatchPairingStatusToServer")
     }
     
-    func setLastSendDateOfUserPersonalTrendsToServer(to newValue: Date) {
-        userDefaults.set(newValue.timeIntervalSince1970, forKey: "lastSendDateOfUserPersonalTrendsToServer")
-    }
-
     func setFolderBannerWasDismissed(to newValue: Bool) {
         userDefaults.set(newValue, forKey: "folderBannerWasDismissed")
     }

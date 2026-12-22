@@ -1,22 +1,32 @@
 //
-//  PlayLogUploader.swift
+//  TrendsUploader.swift
 //  MedoDelirioBrasilia
 //
 
 import UIKit
 
-/// Sends plays to the server a few seconds after they happen.
+/// Sends plays and shares to the server a few seconds after they happen.
 ///
-/// Plays are saved locally first (`Logger.logPlayed`) and stay pending until the server
-/// takes them, so a failed upload loses nothing: the next play, launch or return to the
-/// app tries again. The server ignores play IDs it already has.
+/// Both are saved locally first (see `Logger`) and stay pending until the server takes
+/// them, so a failed upload loses nothing: the next one, a launch or a return to the app
+/// tries again. The server ignores IDs it already has.
 @MainActor
-final class PlayLogUploader {
+final class TrendsUploader {
 
-    static let shared = PlayLogUploader(
-        isEnabled: { UserSettings().getEnableTrends() && UserSettings().getEnableShareUserPersonalTrends() },
+    static let plays = TrendsUploader(
+        isEnabled: isSharingEnabled,
         send: { _ = await Podium.shared.sendPlayLogsToServer() }
     )
+
+    /// Apart from `plays`, so trouble with one never holds up the other.
+    static let shares = TrendsUploader(
+        isEnabled: isSharingEnabled,
+        send: { _ = await Podium.shared.sendShareCountStatsToServer() }
+    )
+
+    private static func isSharingEnabled() -> Bool {
+        UserSettings().getEnableTrends() && UserSettings().getEnableShareUserPersonalTrends()
+    }
 
     /// Long enough for someone tapping through sounds to cost one request instead of
     /// several, short enough to still count as "now".
@@ -28,11 +38,11 @@ final class PlayLogUploader {
 
     private var scheduled: Task<Void, Never>?
     private var isSending = false
-    /// Asked to send during an upload, which may have already read the pending plays.
+    /// Asked to send during an upload, which may have already read what was pending.
     private var shouldSendAgain = false
 
     init(
-        delay: Duration = PlayLogUploader.delay,
+        delay: Duration = TrendsUploader.delay,
         isEnabled: @escaping () -> Bool,
         send: @escaping () async -> Void
     ) {
@@ -41,9 +51,9 @@ final class PlayLogUploader {
         self.send = send
     }
 
-    /// Counts from the first play, not the last: plays that follow ride along, and
-    /// someone who never stops tapping doesn't hold the upload back.
-    func playWasLogged() {
+    /// Counts from the first play or share, not the last: the ones that follow ride along,
+    /// and someone who never stops tapping doesn't hold the upload back.
+    func somethingWasLogged() {
         guard scheduled == nil, isEnabled() else { return }
         scheduled = Task { [delay] in
             try? await Task.sleep(for: delay)
@@ -91,7 +101,7 @@ private final class ExtraTime {
     private var id = UIBackgroundTaskIdentifier.invalid
 
     init() {
-        id = UIApplication.shared.beginBackgroundTask(withName: "EnvioDeReproducoes") { [weak self] in
+        id = UIApplication.shared.beginBackgroundTask(withName: "EnvioDeTendencias") { [weak self] in
             MainActor.assumeIsolated { self?.end() }
         }
     }

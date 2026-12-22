@@ -45,6 +45,8 @@ class Logger: LoggerProtocol {
             sentToServer: false
         )
         try? LocalDatabase.shared.insert(userShareLog: shareLog)
+        // Shares can be logged from any thread.
+        Task { @MainActor in TrendsUploader.shares.somethingWasLogged() }
     }
 
     /// Main-actor isolated because the deduplicator's memory is shared by every screen
@@ -67,7 +69,7 @@ class Logger: LoggerProtocol {
             isAutoplay: isAutoplay
         )
         try? LocalDatabase.shared.insert(userPlayLog: playLog)
-        PlayLogUploader.shared.playWasLogged()
+        TrendsUploader.plays.somethingWasLogged()
     }
 
     func shareCountStatsForServer() -> [ServerShareCountStat]? {

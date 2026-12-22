@@ -10,6 +10,8 @@ import Foundation
 /// Logs sent to and from the server to generate audience statistics.
 struct ServerShareCountStat: Hashable, Codable {
 
+    /// The local log's ID, which the server uses to ignore a share it already has.
+    var id: String?
     var installId: String
     var contentId: String
     var contentType: Int

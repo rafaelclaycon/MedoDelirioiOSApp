@@ -26,6 +26,8 @@ extension LocalDatabase {
                 PendingShareCountStat(
                     localLogId: row[id],
                     payload: ServerShareCountStat(
+                        // The server turns down anything that isn't a UUID.
+                        id: UUID(uuidString: row[id])?.uuidString,
                         installId: row[install_id],
                         contentId: row[content_id],
                         contentType: row[content_type],

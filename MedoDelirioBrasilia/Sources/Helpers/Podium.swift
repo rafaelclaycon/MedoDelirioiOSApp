@@ -36,9 +36,10 @@ class Podium {
         }
     }
 
+    /// Uploads unsent shares, one request each. Call it through `TrendsUploader.shares`,
+    /// which respects the user's settings and never runs two uploads at once. A share that
+    /// fails stays pending; the server ignores the ID of one it already has.
     func sendShareCountStatsToServer() async -> ShareCountStatServerExchangeResult {
-        guard await apiClient.serverIsAvailable() else { return .failed("Servidor indisponível.") }
-
         // Prepare local stats to be sent
         let pendingStats: [PendingShareCountStat]
         let bundleIdLogs: [ServerShareBundleIdLog]
@@ -63,6 +64,8 @@ class Podium {
             } catch {
                 print("Sending of \(pending.payload) failed: \(error.localizedDescription)")
                 failedStats.append(pending.payload)
+                // No connection: the others would fail too, each after its own wait.
+                if error is URLError { break }
             }
         }
 
@@ -104,7 +107,7 @@ class Podium {
     static let maxPlayLogBatchesPerRun = 20
 
     /// Uploads unsent plays in batches, oldest first. Runs every few seconds while someone
-    /// plays sounds (`PlayLogUploader`), so it doesn't check the server's status first:
+    /// plays sounds (`TrendsUploader`), so it doesn't check the server's status first:
     /// that would double the requests, and a failed upload is simply tried again.
     ///
     /// Independent from `sendShareCountStatsToServer()` so a failure on either side

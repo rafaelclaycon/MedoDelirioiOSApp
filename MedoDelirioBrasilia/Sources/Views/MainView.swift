@@ -375,8 +375,8 @@ struct MainView: View {
                 await DonationGate.shared.refresh()
             }
             logger.debug("MainView appeared")
-            sendUserPersonalTrendsToServerIfEnabled()
-            Task { await PlayLogUploader.shared.sendNow() }
+            Task { await TrendsUploader.plays.sendNow() }
+            Task { await TrendsUploader.shares.sendNow() }
             displayOnboardingIfNeeded()
 
             Task {
@@ -421,13 +421,15 @@ struct MainView: View {
             if newPhase == .active {
                 cloudStateSync?.requestSync()
                 profileStore.sync()
-                Task { await PlayLogUploader.shared.sendNow() }
+                Task { await TrendsUploader.plays.sendNow() }
+                Task { await TrendsUploader.shares.sendNow() }
                 Task {
                     await DonationGate.shared.refresh()
                 }
             } else if newPhase == .background {
                 cloudStateSync?.sync()
-                PlayLogUploader.shared.appDidEnterBackground()
+                TrendsUploader.plays.appDidEnterBackground()
+                TrendsUploader.shares.appDidEnterBackground()
             }
             if newPhase == .active {
                 episodesBadgeStore.recompute()
@@ -978,38 +980,6 @@ struct MainView: View {
             deepLinkErrorTitle = "Opa! 😅"
             deepLinkErrorMessage = "Esse episódio ainda não chegou neste aparelho. Abra Episódios, puxe a lista para baixo para atualizar e tente de novo."
             showDeepLinkError = true
-        }
-    }
-
-    private func sendUserPersonalTrendsToServerIfEnabled() {
-        Task {
-            guard UserSettings().getEnableTrends() else {
-                return
-            }
-            guard UserSettings().getEnableShareUserPersonalTrends() else {
-                return
-            }
-
-            let todayDate = Date.now.onlyDate ?? Date.now
-
-            if let lastDate = AppPersistentMemory.shared.getLastSendDateOfUserPersonalTrendsToServer(),
-               let lastOnlyDate = lastDate.onlyDate {
-                if lastOnlyDate < todayDate {
-                    let result = await Podium.shared.sendShareCountStatsToServer()
-
-                    guard result == .successful || result == .noStatsToSend else {
-                        return
-                    }
-                    AppPersistentMemory.shared.setLastSendDateOfUserPersonalTrendsToServer(to: todayDate)
-                }
-            } else {
-                let result = await Podium.shared.sendShareCountStatsToServer()
-
-                guard result == .successful || result == .noStatsToSend else {
-                    return
-                }
-                AppPersistentMemory.shared.setLastSendDateOfUserPersonalTrendsToServer(to: todayDate)
-            }
         }
     }
 
