@@ -39,8 +39,6 @@ struct PodiumPlayLogTests {
 
     @Test
     func noPendingPlays_returnsNoLogsToSend_withoutTouchingTheServer() async {
-        apiClient.serverShouldBeUnavailable = true
-
         let result = await sut.sendPlayLogsToServer()
 
         #expect(result == .noLogsToSend)
@@ -92,9 +90,9 @@ struct PodiumPlayLogTests {
     }
 
     @Test
-    func serverUnavailable_sendsNothing() async {
+    func failedUpload_keepsPlaysPending() async {
         addPlays(2)
-        apiClient.serverShouldBeUnavailable = true
+        apiClient.failPlayLogBatchPostAtIndexes = [0]
 
         let result = await sut.sendPlayLogsToServer()
 

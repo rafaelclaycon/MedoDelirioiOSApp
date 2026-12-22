@@ -41,9 +41,9 @@ enum TrendsMetric {
 
     /// Whether the period ranks something of its own for this metric.
     ///
-    /// For plays, the last 24 hours is never offered: the app sends plays once a day,
-    /// so that ranking would always be missing most of them. A recent period appears
-    /// once it fits after `playsStartDate`, and the years once there is more than one.
+    /// For plays, the last 24 hours is never offered: app versions before live
+    /// uploads send plays once a day, so that ranking would always be missing most of
+    /// them. A recent period appears once it fits after `playsStartDate`, and the years once there is more than one.
     func isAvailable(_ interval: TrendsTimeInterval, now: Date = .now) -> Bool {
         guard self == .plays else { return true }
 

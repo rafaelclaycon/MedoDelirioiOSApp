@@ -67,6 +67,7 @@ class Logger: LoggerProtocol {
             isAutoplay: isAutoplay
         )
         try? LocalDatabase.shared.insert(userPlayLog: playLog)
+        PlayLogUploader.shared.playWasLogged()
     }
 
     func shareCountStatsForServer() -> [ServerShareCountStat]? {

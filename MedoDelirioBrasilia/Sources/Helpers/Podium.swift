@@ -99,11 +99,13 @@ class Podium {
     /// (`api/v4/play-logs`), while a week of heavy use still goes in a request or two.
     static let playLogBatchSize = 250
 
-    /// A run stops after this many batches and leaves the rest for the next day, so
+    /// A run stops after this many batches and leaves the rest for the next one, so
     /// one launch never turns into an open-ended upload.
     static let maxPlayLogBatchesPerRun = 20
 
-    /// Uploads unsent plays in batches, oldest first.
+    /// Uploads unsent plays in batches, oldest first. Runs every few seconds while someone
+    /// plays sounds (`PlayLogUploader`), so it doesn't check the server's status first:
+    /// that would double the requests, and a failed upload is simply tried again.
     ///
     /// Independent from `sendShareCountStatsToServer()` so a failure on either side
     /// never holds up the other. A batch the server accepted but that couldn't be marked
@@ -121,12 +123,6 @@ class Podium {
             }
 
             guard !pendingLogs.isEmpty else { break }
-
-            // Checked only once there is something to send, so a day with no plays
-            // doesn't cost a status-check round trip.
-            if sentCount == 0 {
-                guard await apiClient.serverIsAvailable() else { return .failed("Servidor indisponível.") }
-            }
 
             let batch = ServerPlayLogBatch(
                 installId: AppPersistentMemory.shared.customInstallId,

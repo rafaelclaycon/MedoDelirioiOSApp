@@ -376,7 +376,7 @@ struct MainView: View {
             }
             logger.debug("MainView appeared")
             sendUserPersonalTrendsToServerIfEnabled()
-            sendPlayLogsToServerIfEnabled()
+            Task { await PlayLogUploader.shared.sendNow() }
             displayOnboardingIfNeeded()
 
             Task {
@@ -421,11 +421,13 @@ struct MainView: View {
             if newPhase == .active {
                 cloudStateSync?.requestSync()
                 profileStore.sync()
+                Task { await PlayLogUploader.shared.sendNow() }
                 Task {
                     await DonationGate.shared.refresh()
                 }
             } else if newPhase == .background {
                 cloudStateSync?.sync()
+                PlayLogUploader.shared.appDidEnterBackground()
             }
             if newPhase == .active {
                 episodesBadgeStore.recompute()
@@ -1008,29 +1010,6 @@ struct MainView: View {
                 }
                 AppPersistentMemory.shared.setLastSendDateOfUserPersonalTrendsToServer(to: todayDate)
             }
-        }
-    }
-
-    /// Once a day, behind the same opt-in as shares, and on its own schedule so the two
-    /// uploads can't hold each other up.
-    private func sendPlayLogsToServerIfEnabled() {
-        Task {
-            guard
-                UserSettings().getEnableTrends(),
-                UserSettings().getEnableShareUserPersonalTrends()
-            else { return }
-
-            let todayDate = Date.now.onlyDate ?? Date.now
-
-            if let lastOnlyDate = AppPersistentMemory.shared.getLastSendDateOfPlayLogsToServer()?.onlyDate,
-               lastOnlyDate >= todayDate {
-                return
-            }
-
-            let result = await Podium.shared.sendPlayLogsToServer()
-
-            guard result == .successful || result == .noLogsToSend else { return }
-            AppPersistentMemory.shared.setLastSendDateOfPlayLogsToServer(to: todayDate)
         }
     }
 
