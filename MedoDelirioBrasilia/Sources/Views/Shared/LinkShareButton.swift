@@ -24,11 +24,9 @@ import UIKit
 /// `placeholderSymbol`; the button stays the same view either way, so the toolbar
 /// never rebuilds it.
 ///
-/// `ShareLink` has no tap or completion callback, so there's no "before" to hang
-/// analytics on. `onShared` runs instead when an app actually takes the link — after a
-/// destination (Messages, Copiar, …) is picked, not when the button is tapped. It can run
-/// more than once if the same sheet shares to several destinations, and off the main
-/// thread.
+/// `onShared` runs once a share completes: a destination (Messages, Copiar, …) was picked
+/// and took the link. Opening the sheet, or closing it without picking one, doesn't count.
+/// `ShareLink` has no callback for that, so `ShareLinkObserver` listens to its sheet.
 struct LinkShareButton: View {
 
     let url: URL
@@ -40,7 +38,7 @@ struct LinkShareButton: View {
 
     var body: some View {
         ShareLink(
-            item: SharedLink(url: url, onExport: onShared),
+            item: SharedLink(url: url, onShared: onShared),
             preview: SharePreview(title, image: image ?? Image(systemName: placeholderSymbol))
         ) {
             Label(accessibilityLabel, systemImage: "square.and.arrow.up")
@@ -58,17 +56,82 @@ struct LinkShareButton: View {
     }
 }
 
-/// The URL, handed over only when the receiving app asks for it — which is how
-/// `LinkShareButton` learns a share happened.
-private struct SharedLink: Transferable {
+/// The URL to share, which also tells `ShareLinkObserver` when to look for the sheet.
+///
+/// The system asks for the URL when the button appears, when the sheet opens and when a
+/// destination is picked. So being asked for it doesn't mean it was shared.
+struct SharedLink: Transferable {
 
     let url: URL
-    let onExport: @Sendable () -> Void
+    let onShared: @Sendable () -> Void
 
     static var transferRepresentation: some TransferRepresentation {
         ProxyRepresentation { link in
-            link.onExport()
+            Task { @MainActor in
+                ShareLinkObserver.shared.lookForSheet(onShared: link.onShared)
+            }
             return link.url
         }
+    }
+}
+
+/// Finds the share sheet a toolbar `ShareLink` presents and listens for its result.
+@MainActor
+final class ShareLinkObserver {
+
+    static let shared = ShareLinkObserver()
+
+    private var search: Task<Void, Never>?
+    private weak var observedSheet: UIActivityViewController?
+
+    /// Looks for the sheet for a few seconds, since it's presented just after the system
+    /// asks for the link. A newer search replaces the previous one: the last link asked
+    /// for is the one being shared.
+    func lookForSheet(onShared: @escaping @Sendable () -> Void) {
+        search?.cancel()
+        search = Task {
+            for _ in 0..<60 {
+                if let sheet = Self.presentedSheet() {
+                    observe(sheet, onShared: onShared)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return }
+            }
+        }
+    }
+
+    /// Runs `onShared` when `sheet` completes a share, keeping the handler SwiftUI set.
+    func observe(_ sheet: UIActivityViewController, onShared: @escaping @Sendable () -> Void) {
+        guard sheet !== observedSheet else { return }
+        observedSheet = sheet
+
+        let originalHandler = sheet.completionWithItemsHandler
+        sheet.completionWithItemsHandler = { activityType, completed, items, error in
+            originalHandler?(activityType, completed, items, error)
+            if completed, activityType != nil {
+                onShared()
+            }
+        }
+    }
+
+    /// The share sheet on screen, if it came from a toolbar button. The ones from
+    /// `.shareSheet(item:)` point at a view instead, and report their own result.
+    private static func presentedSheet() -> UIActivityViewController? {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+
+        for window in windows {
+            var controller = window.rootViewController
+            while let presented = controller?.presentedViewController {
+                controller = presented
+            }
+            if let sheet = controller as? UIActivityViewController,
+               sheet.popoverPresentationController?.sourceItem is UIBarButtonItem {
+                return sheet
+            }
+        }
+        return nil
     }
 }

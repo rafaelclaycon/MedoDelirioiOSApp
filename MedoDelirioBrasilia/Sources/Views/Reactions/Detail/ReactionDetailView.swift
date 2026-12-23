@@ -191,7 +191,7 @@ extension ReactionDetailView {
         let shareURL: URL?
         let shareTitle: String
         let shareImage: Image?
-        /// Runs once the link actually reaches an app (see `LinkShareButton`).
+        /// Runs once a share completes (see `LinkShareButton`).
         let onShared: @Sendable () -> Void
 
         private let shareTip = ReactionShareButtonTip()
