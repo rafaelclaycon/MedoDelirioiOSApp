@@ -154,6 +154,10 @@ struct FolderDetailView: View {
         }
         .onAppear {
             viewModel.onViewAppeared()
+            Task {
+                // Without the folder's name: people name their own folders.
+                await AnalyticsService().send(originatingScreen: "FolderDetailView", action: "didViewFolder")
+            }
         }
         .onDisappear {
             contentGridViewModel.onViewDisappeared()

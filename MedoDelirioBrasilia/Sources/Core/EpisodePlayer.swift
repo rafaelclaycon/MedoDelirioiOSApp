@@ -430,6 +430,11 @@ final class EpisodePlayer {
     @MainActor
     private func onPlaybackFinished() {
         recordCurrentSession(didComplete: true)
+        if let title = currentEpisode?.title {
+            Task {
+                await analyticsService?.send(originatingScreen: "EpisodePlayer", action: "didFinishEpisode(\(title))")
+            }
+        }
         if let id = currentEpisode?.id {
             progressStore?.clear(episodeID: id)
             if !(playedStore?.isPlayed(id) ?? true) {

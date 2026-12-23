@@ -148,6 +148,9 @@ struct EpisodeDetailView: View {
             if ChapterPreferences.isEnabled {
                 chapterProvider.load(episodeId: episode.id)
             }
+            Task {
+                await AnalyticsService().send(originatingScreen: "EpisodeDetail", action: "didViewEpisode(\(episode.title))")
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: ChapterDownloadService.chaptersDidUpdate)) { _ in
             if ChapterPreferences.isEnabled {

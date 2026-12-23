@@ -171,6 +171,11 @@ extension MainContentView {
             .task {
                 await viewModel.onViewDidAppear()
             }
+            .onAppear {
+                Task {
+                    await viewModel.onViewShown()
+                }
+            }
             .onChange(of: scenePhase) {
                 Task {
                     await viewModel.onScenePhaseChanged(newPhase: scenePhase)

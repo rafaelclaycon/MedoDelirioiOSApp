@@ -129,12 +129,19 @@ extension PlayableContentState {
         }
     }
 
-    public func toggleFavorite(_ contentId: String, refreshAction: (() -> Void)? = nil) {
+    /// `isPartOfSelection` is for several at once, which are reported together, with their count.
+    public func toggleFavorite(
+        _ contentId: String,
+        isPartOfSelection: Bool = false,
+        refreshAction: (() -> Void)? = nil
+    ) {
         if favoritesKeeper.contains(contentId) {
             removeFromFavorites(contentId: contentId)
             refreshAction?()
-        } else {
-            addToFavorites(contentId: contentId)
+        } else if addToFavorites(contentId: contentId), !isPartOfSelection {
+            Task {
+                await analyticsService.send(originatingScreen: currentScreen.rawValue, action: "didAddSoundToFavorites")
+            }
         }
     }
 
@@ -266,12 +273,10 @@ extension PlayableContentState {
 
         toast.wrappedValue = Toast(message: pluralization.getAddedToFolderToastText(folderName: folderName), type: .success)
 
-        if pluralization == .plural {
-            await analyticsService.send(
-                originatingScreen: currentScreen.rawValue,
-                action: "didAddManySoundsToFolder(\(selectedCount))"
-            )
-        }
+        await analyticsService.send(
+            originatingScreen: currentScreen.rawValue,
+            action: pluralization == .plural ? "didAddManySoundsToFolder(\(selectedCount))" : "didAddSoundToFolder"
+        )
     }
 
     public func typeForShareAsVideo() -> ContentType {
@@ -305,20 +310,23 @@ extension PlayableContentState {
         }
     }
 
-    private func addToFavorites(contentId: String) {
+    /// Whether it's a new favorite.
+    private func addToFavorites(contentId: String) -> Bool {
         let newFavorite = Favorite(contentId: contentId, dateAdded: Date())
 
         do {
             // Already a favorite, from another device or another screen: just show it.
             guard try !contentRepository.favoriteExists(contentId) else {
                 favoritesKeeper.insert(contentId)
-                return
+                return false
             }
 
             try contentRepository.insert(favorite: newFavorite)
             favoritesKeeper.insert(newFavorite.contentId)
+            return true
         } catch {
             print("Issue saving Favorite '\(newFavorite.contentId)': \(error.localizedDescription)")
+            return false
         }
     }
 

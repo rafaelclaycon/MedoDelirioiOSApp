@@ -154,6 +154,12 @@ struct AuthorDetailView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .onAppear {
                     viewModel.onViewLoaded()
+                    Task {
+                        await AnalyticsService().send(
+                            originatingScreen: "AuthorDetailView",
+                            action: "didViewAuthor(\(viewModel.author.name))"
+                        )
+                    }
                 }
                 .onDisappear {
                     contentGridViewModel.onViewDisappeared()

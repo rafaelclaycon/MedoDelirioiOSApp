@@ -112,6 +112,11 @@ extension MainContentViewModel {
         }
     }
 
+    /// The first time, and on the way back from another tab or from a screen on top of this one.
+    public func onViewShown() async {
+        await fireAnalytics()
+    }
+
     public func onSelectedViewModeChanged() async {
         loadContent()
         donateActivity()
@@ -263,15 +268,13 @@ extension MainContentViewModel {
     }
 
     private func fireAnalytics() async {
-        let screen = "MainContentView"
-        if currentViewMode == .favorites {
-            await analyticsService.send(originatingScreen: screen, action: "didViewFavoritesTab")
-        } else if currentViewMode == .songs {
-            await analyticsService.send(originatingScreen: screen, action: "didViewSongsTab")
-        } else if currentViewMode == .folders {
-            await analyticsService.send(originatingScreen: screen, action: "didViewFoldersTab")
-        } else if currentViewMode == .authors {
-            await analyticsService.send(originatingScreen: screen, action: "didViewAuthorsTab")
+        let action = switch currentViewMode {
+        case .all: "didViewSoundsTab"
+        case .favorites: "didViewFavoritesTab"
+        case .songs: "didViewSongsTab"
+        case .folders: "didViewFoldersTab"
+        case .authors: "didViewAuthorsTab"
         }
+        await analyticsService.send(originatingScreen: "MainContentView", action: action)
     }
 }

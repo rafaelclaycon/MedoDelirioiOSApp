@@ -185,12 +185,10 @@ extension ContentGridViewModel {
 
         toast.wrappedValue = Toast(message: pluralization.getAddedToFolderToastText(folderName: folderName), type: .success)
 
-        if pluralization == .plural {
-            await analyticsService.send(
-                originatingScreen: currentScreen.rawValue,
-                action: "didAddManySoundsToFolder(\(selectedCount))"
-            )
-        }
+        await analyticsService.send(
+            originatingScreen: currentScreen.rawValue,
+            action: pluralization == .plural ? "didAddManySoundsToFolder(\(selectedCount))" : "didAddSoundToFolder"
+        )
     }
 
     public func onViewDisappeared() {
@@ -501,14 +499,14 @@ extension ContentGridViewModel {
     private func addSelectedToFavorites() {
         guard selectionKeeper.count > 0 else { return }
         selectionKeeper.forEach { selectedSound in
-            playable.toggleFavorite(selectedSound)
+            playable.toggleFavorite(selectedSound, isPartOfSelection: true)
         }
     }
 
     private func removeSelectedFromFavorites() {
         guard selectionKeeper.count > 0 else { return }
         selectionKeeper.forEach { selectedSound in
-            playable.toggleFavorite(selectedSound)
+            playable.toggleFavorite(selectedSound, isPartOfSelection: true)
         }
     }
 

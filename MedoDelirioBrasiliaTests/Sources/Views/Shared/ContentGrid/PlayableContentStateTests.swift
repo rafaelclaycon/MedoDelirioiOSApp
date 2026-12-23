@@ -131,5 +131,69 @@ struct PlayableContentStateTests {
             Issue.record("Expected contentDetail sheet")
         }
     }
-}
 
+    // MARK: - Usage events
+
+    @MainActor
+    private func makeSUT(
+        favorites: [Favorite] = [], analytics: FakeAnalyticsService
+    ) -> PlayableContentState {
+        let repo = FakeContentRepository()
+        repo.fakeFavorites = favorites
+        return PlayableContentState(
+            contentRepository: repo,
+            contentFileManager: FakeContentFileManager(),
+            analyticsService: analytics,
+            screen: .mainContentView,
+            toast: .constant(nil)
+        )
+    }
+
+    /// Events go out in their own task.
+    @MainActor
+    private func letTasksRun() async {
+        for _ in 0..<20 { await Task.yield() }
+    }
+
+    @MainActor
+    @Test func toggleFavorite_whenAdding_shouldSendAnEventWithoutTheSound() async {
+        let analytics = FakeAnalyticsService()
+
+        makeSUT(analytics: analytics).toggleFavorite("sound-1")
+        await letTasksRun()
+
+        #expect(analytics.sentEvents.map(\.action) == ["didAddSoundToFavorites"])
+        #expect(analytics.sentEvents.map(\.originatingScreen) == ["MainContentView"])
+    }
+
+    @MainActor
+    @Test func toggleFavorite_whenRemovingOrPartOfSelection_shouldNotSendAnEvent() async {
+        let analytics = FakeAnalyticsService()
+        let sut = makeSUT(favorites: [Favorite(contentId: "sound-1", dateAdded: Date())], analytics: analytics)
+
+        sut.toggleFavorite("sound-1")
+        sut.toggleFavorite("sound-2", isPartOfSelection: true)
+        await letTasksRun()
+
+        #expect(sut.favoritesKeeper == ["sound-2"])
+        #expect(analytics.sentEvents.isEmpty)
+    }
+
+    @MainActor
+    @Test(arguments: [
+        (["1"], WordPluralization.singular, "didAddSoundToFolder"),
+        (["1", "2", "3"], WordPluralization.plural, "didAddManySoundsToFolder(3)"),
+    ])
+    func addedToFolder_shouldSendAnEventWithoutTheFoldersName(
+        ids: [String], pluralization: WordPluralization, action: String
+    ) async {
+        let analytics = FakeAnalyticsService()
+        let sut = makeSUT(analytics: analytics)
+        sut.selectedContentMultiple = ids.map { AnyEquatableMedoContent(Sound(id: $0, title: $0)) }
+
+        await sut.onAddedContentToFolderSuccessfully(folderName: "🎉 Festa", pluralization: pluralization)
+
+        #expect(analytics.sentEvents.map(\.action) == [action])
+        #expect(analytics.sentEvents.map(\.originatingScreen) == ["MainContentView"])
+    }
+}
