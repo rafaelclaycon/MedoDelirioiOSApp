@@ -10,7 +10,6 @@ import UIKit
 protocol AnalyticsServiceProtocol {
 
     func send(originatingScreen: String, action: String) async
-    func send(currentScreen: String, folderName: String, action: String) async
 }
 
 final class AnalyticsService: AnalyticsServiceProtocol {
@@ -30,6 +29,9 @@ final class AnalyticsService: AnalyticsServiceProtocol {
 
     /// Every event is also left as a crash breadcrumb (`Breadcrumbs`), which only goes
     /// anywhere as part of a crash report. With usage data off, that's all that happens.
+    ///
+    /// Never put a folder's name in an event: people name their own folders, and the privacy
+    /// policy says the names stay on the device.
     func send(
         originatingScreen: String = "",
         action: String
@@ -42,32 +44,6 @@ final class AnalyticsService: AnalyticsServiceProtocol {
                 originatingScreen: originatingScreen,
                 destinationScreen: action,
                 systemName: UIDevice.current.systemName,
-                isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
-                appVersion: Versioneer.appVersion,
-                dateTime: Date.now.iso8601withFractionalSeconds,
-                currentTimeZone: TimeZone.current.abbreviation() ?? ""
-            )
-            let url = URL(string: apiClient.serverPath + "v2/usage-metric")!
-            try await apiClient.post(to: url, body: usageMetric)
-        } catch {
-            print("Error sending analytics: \(error.localizedDescription)")
-        }
-    }
-
-    func send(
-        currentScreen: String,
-        folderName: String,
-        action: String
-    ) async {
-        // Without the folder's name: people name their own folders.
-        Breadcrumbs.leave("\(currentScreen): \(action)")
-        guard isEnabled() else { return }
-        do {
-            let usageMetric = UsageMetric(
-                customInstallId: AppPersistentMemory.shared.customInstallId,
-                originatingScreen: "\(currentScreen)(\(folderName))",
-                destinationScreen: action,
-                systemName: await UIDevice.current.systemName,
                 isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
                 appVersion: Versioneer.appVersion,
                 dateTime: Date.now.iso8601withFractionalSeconds,

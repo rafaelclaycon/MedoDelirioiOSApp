@@ -16,9 +16,8 @@ struct AnalyticsServiceTests {
         let sut = AnalyticsService(apiClient: apiClient, isEnabled: { isEnabled })
 
         await sut.send(originatingScreen: "Test", action: "didTest")
-        await sut.send(currentScreen: "Test", folderName: "Pasta", action: "didTest")
 
-        #expect(apiClient.postedUsageMetrics.count == (isEnabled ? 2 : 0))
+        #expect(apiClient.postedUsageMetrics.count == (isEnabled ? 1 : 0))
     }
 
     @Test

@@ -59,4 +59,28 @@ struct ContentGridViewModelTests {
         #expect(await sut.favoritesKeeper.isEmpty)
         #expect(await sut.playable.favoritesKeeper.isEmpty)
     }
+
+    @MainActor
+    @Test func removingManyFromFolder_shouldNotSendTheFoldersName() async throws {
+        let analytics = FakeAnalyticsService()
+        let sut = ContentGridViewModel(
+            contentRepository: FakeContentRepository(),
+            userFolderRepository: FakeUserFolderRepository(),
+            contentFileManager: FakeContentFileManager(),
+            screen: .folderDetailView,
+            menuOptions: [],
+            currentListMode: .constant(.selection),
+            toast: .constant(nil),
+            floatingOptions: .constant(nil),
+            refreshAction: {},
+            insideFolder: UserFolder(symbol: "🎉", name: "Festa", backgroundColor: "pastelBabyBlue"),
+            analyticsService: analytics
+        )
+        sut.selectionKeeper = ["1", "2"]
+
+        await sut.onRemoveMultipleContentSelected()
+
+        #expect(analytics.sentEvents.map(\.originatingScreen) == ["FolderDetailView"])
+        #expect(analytics.sentEvents.map(\.action) == ["didRemoveManySoundsFromFolder(2)"])
+    }
 }

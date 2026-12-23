@@ -10,13 +10,10 @@ import Foundation
 final class FakeAnalyticsService: AnalyticsServiceProtocol {
 
     var didCallSendOriginatingScreen = false
-    var didCallSendCurrentScreen = false
+    var sentEvents: [(originatingScreen: String, action: String)] = []
 
     func send(originatingScreen: String, action: String) async {
         didCallSendOriginatingScreen = true
-    }
-
-    func send(currentScreen: String, folderName: String, action: String) async {
-        didCallSendCurrentScreen = true
+        sentEvents.append((originatingScreen, action))
     }
 }

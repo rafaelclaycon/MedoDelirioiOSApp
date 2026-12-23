@@ -541,8 +541,7 @@ extension ContentGridViewModel {
 
             stopSelecting()
             await analyticsService.send(
-                currentScreen: currentScreen.rawValue,
-                folderName: "\(folder.symbol) \(folder.name)",
+                originatingScreen: currentScreen.rawValue,
                 action: "didRemoveManySoundsFromFolder(\(selectedCount))"
             )
         } catch {
