@@ -10,4 +10,7 @@ struct StillAliveSignal: Hashable, Codable {
     var appVersion: String
     var currentTimeZone: String
     var dateTime: String
+    /// How we know how many people turned "Enviar dados de uso" off without sending an event
+    /// after they did: this signal goes out either way, and Settings says so.
+    var isUsageDataEnabled: Bool
 }

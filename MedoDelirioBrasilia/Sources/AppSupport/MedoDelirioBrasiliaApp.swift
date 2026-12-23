@@ -255,7 +255,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
             appVersion: Versioneer.appVersion,
             currentTimeZone: TimeZone.current.abbreviation() ?? "",
-            dateTime: Date.now.iso8601withFractionalSeconds
+            dateTime: Date.now.iso8601withFractionalSeconds,
+            isUsageDataEnabled: UsageData.isEnabled
         )
 
         do {

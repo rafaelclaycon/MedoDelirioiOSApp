@@ -11,7 +11,8 @@ import Foundation
 /// people search for and Firebase Analytics.
 ///
 /// Plays and shares have their own switch, in Tendências. Crash reports and the daily
-/// signal that counts installs don't depend on either.
+/// signal that counts installs don't depend on either. That signal also says whether this
+/// is on, which is how the admin knows how many people turned it off.
 enum UsageData {
 
     static var isEnabled: Bool {
