@@ -84,7 +84,7 @@ final class TrendsUploader {
         }
 
         isSending = true
-        let extraTime = ExtraTime()
+        let extraTime = ExtraTime(taskName: "EnvioDeTendencias")
         repeat {
             shouldSendAgain = false
             await send()
@@ -96,12 +96,12 @@ final class TrendsUploader {
 
 /// Keeps the app running for a moment if the user leaves in the middle of an upload.
 @MainActor
-private final class ExtraTime {
+final class ExtraTime {
 
     private var id = UIBackgroundTaskIdentifier.invalid
 
-    init() {
-        id = UIApplication.shared.beginBackgroundTask(withName: "EnvioDeTendencias") { [weak self] in
+    init(taskName: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: taskName) { [weak self] in
             MainActor.assumeIsolated { self?.end() }
         }
     }
