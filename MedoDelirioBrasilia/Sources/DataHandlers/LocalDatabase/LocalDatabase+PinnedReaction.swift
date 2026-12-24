@@ -32,12 +32,12 @@ extension LocalDatabase {
 
     func pinnedReactions() throws -> [Reaction] {
         let addedAt = Expression<Date>("addedAt")
-        let sortedQuery = try db.prepare(pinnedReactionTable.order(addedAt.asc))
+        let sortedQuery = try db.prepareRowIterator(pinnedReactionTable.order(addedAt.asc))
 
         let reactionId = Expression<String>("reactionId")
         let reactionTitle = Expression<String>("reactionTitle")
         var count: Int = 0
-        return sortedQuery.map { row in
+        return try sortedQuery.map { row in
             count += 1
             return Reaction(
                 id: row[reactionId],

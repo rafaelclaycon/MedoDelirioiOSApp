@@ -39,7 +39,7 @@ extension LocalDatabase {
         let query = gameResultTable
             .filter(gameKindCol == gameKind)
             .order(gameFinishedAtCol.desc)
-        return try db.prepare(query).map(gameResult(from:))
+        return try db.prepareRowIterator(query).map(gameResult(from:))
     }
 
     func deleteAllGameResults() throws {

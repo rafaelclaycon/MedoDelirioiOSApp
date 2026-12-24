@@ -19,7 +19,8 @@ extension LocalDatabase {
 
     func musicGenres() throws -> [MusicGenre] {
         var queriedGenres = [MusicGenre]()
-        for queriedGenre in try db.prepare(musicGenreTable) {
+        let rows = try db.prepareRowIterator(musicGenreTable)
+        while let queriedGenre = try rows.failableNext() {
             queriedGenres.append(try queriedGenre.decode())
         }
         return queriedGenres
@@ -56,7 +57,8 @@ extension LocalDatabase {
         var queriedItems = [MusicGenre]()
         let id = Expression<String>("id")
         let query = musicGenreTable.filter(id == genreId)
-        for queriedItem in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let queriedItem = try rows.failableNext() {
             queriedItems.append(try queriedItem.decode())
         }
         return queriedItems.first

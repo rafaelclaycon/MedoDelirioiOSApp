@@ -17,11 +17,12 @@ extension LocalDatabase {
         let sent_to_server = Expression<Bool>("sentToServer")
         let date_time = Expression<Date>("dateTime")
 
-        for row in try db.prepare(
+        let rows = try db.prepareRowIterator(
             userShareLog
                 .select(id, install_id, content_id, content_type, date_time)
                 .where(sent_to_server == false)
-        ) {
+        )
+        while let row = try rows.failableNext() {
             result.append(
                 PendingShareCountStat(
                     localLogId: row[id],
@@ -51,11 +52,12 @@ extension LocalDatabase {
         let sent_to_server = Expression<Bool>("sentToServer")
         
         let idCount = destination_bundle_id.count
-        for row in try db.prepare(userShareLog
+        let rows = try db.prepareRowIterator(userShareLog
                                       .select(destination_bundle_id,idCount)
                                       .where(sent_to_server == false)
                                       .group(destination_bundle_id)
-                                      .order(idCount.desc)) {
+                                      .order(idCount.desc))
+        while let row = try rows.failableNext() {
             result.append(ServerShareBundleIdLog(bundleId: row[destination_bundle_id], count: row[idCount]))
         }
         return result

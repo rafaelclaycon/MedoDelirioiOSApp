@@ -38,7 +38,8 @@ extension LocalDatabase {
         let event_type = Expression<Int>("eventType")
         let did_succeed = Expression<Bool>("didSucceed")
         
-        for row in try db.prepare(updateEventTable) {
+        let rows = try db.prepareRowIterator(updateEventTable)
+        while let row = try rows.failableNext() {
             let updateEvent = UpdateEvent(
                 id: row[id],
                 contentId: row[content_id],
@@ -79,7 +80,7 @@ extension LocalDatabase {
         let dateTimeColumn = Expression<String>("dateTime")
         let query = updateEventTable.order(dateTimeColumn.desc).select(dateTimeColumn).limit(1)
         do {
-            if let row = try db.prepare(query).compactMap({ $0 }).first {
+            if let row = try db.prepareRowIterator(query).failableNext() {
                 return row[dateTimeColumn]
             } else {
                 return "all"

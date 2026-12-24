@@ -15,7 +15,8 @@ extension LocalDatabase {
     func allEpisodeFavoriteIDs() throws -> Set<String> {
         let episodeId = Expression<String>("episodeId")
         var ids = Set<String>()
-        for row in try db.prepare(episodeFavoriteTable.select(episodeId)) {
+        let rows = try db.prepareRowIterator(episodeFavoriteTable.select(episodeId))
+        while let row = try rows.failableNext() {
             ids.insert(row[episodeId])
         }
         return ids
@@ -26,7 +27,8 @@ extension LocalDatabase {
         let dateAdded = Expression<Date>("dateAdded")
 
         var result = [String: Date]()
-        for row in try db.prepare(episodeFavoriteTable) {
+        let rows = try db.prepareRowIterator(episodeFavoriteTable)
+        while let row = try rows.failableNext() {
             result[row[episodeId]] = row[dateAdded]
         }
         return result
@@ -55,7 +57,8 @@ extension LocalDatabase {
         let unfavoritedAt = Expression<Date>("unfavoritedAt")
 
         var result = [String: Date]()
-        for row in try db.prepare(episodeFavoriteTombstoneTable) {
+        let rows = try db.prepareRowIterator(episodeFavoriteTombstoneTable)
+        while let row = try rows.failableNext() {
             result[row[episodeId]] = row[unfavoritedAt]
         }
         return result

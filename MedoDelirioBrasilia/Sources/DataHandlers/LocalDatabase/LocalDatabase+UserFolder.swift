@@ -22,7 +22,8 @@ extension LocalDatabase {
         let id = Expression<String>("id")
         let query = userFolder.filter(id == folderId)
 
-        for queriedFolder in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let queriedFolder = try rows.failableNext() {
             queriedFolders.append(try queriedFolder.decode())
         }
         if queriedFolders.count == 0 {
@@ -55,7 +56,7 @@ extension LocalDatabase {
     
     func allFolders() throws -> [UserFolder] {
         let creationDate = Expression<String>("creationDate")
-        let sortedQuery = try db.prepare(userFolder.order(creationDate.asc))
+        let sortedQuery = try db.prepareRowIterator(userFolder.order(creationDate.asc))
 
         let folders = try sortedQuery.map { queriedFolder in
             try queriedFolder.decode() as UserFolder
@@ -78,11 +79,12 @@ extension LocalDatabase {
         let user_folder_id = Expression<String>("userFolderId")
         let content_id = Expression<String>("contentId")
 
-        for row in try db.prepare(
+        let rows = try db.prepareRowIterator(
             userFolderContent
                 .select(content_id)
                 .where(user_folder_id == userFolderId)
-        ) {
+        )
+        while let row = try rows.failableNext() {
             queriedIds.append(row[content_id])
         }
         return queriedIds
@@ -92,7 +94,8 @@ extension LocalDatabase {
         var queriedContents = [UserFolderContent]()
         let user_folder_id = Expression<String>("userFolderId")
         
-        for queriedContent in try db.prepare(userFolderContent.where(user_folder_id == userFolderId)) {
+        let rows = try db.prepareRowIterator(userFolderContent.where(user_folder_id == userFolderId))
+        while let queriedContent = try rows.failableNext() {
             queriedContents.append(try queriedContent.decode())
         }
         
@@ -128,7 +131,8 @@ extension LocalDatabase {
         var folderHashes = [String: String]()
         let id = Expression<String>("id")
         let changeHash = Expression<String>("changeHash")
-        for row in try db.prepare(userFolder.select(id, changeHash)) {
+        let rows = try db.prepareRowIterator(userFolder.select(id, changeHash))
+        while let row = try rows.failableNext() {
             folderHashes[row[id]] = row[changeHash]
         }
         return folderHashes
@@ -139,7 +143,8 @@ extension LocalDatabase {
         let id = Expression<String>("id")
         let query = userFolder.filter(folderIds.contains(id))
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             folders.append(try row.decode())
         }
         return folders

@@ -13,7 +13,7 @@ extension LocalDatabase {
     func localContentIds() throws -> LocalContentIds {
         let id = Expression<String>("id")
         func ids(in table: Table) throws -> Set<String> {
-            Set(try db.prepare(table.select(id)).map { $0[id] })
+            Set(try db.prepareRowIterator(table.select(id)).map { $0[id] })
         }
         return LocalContentIds(
             sounds: try ids(in: soundTable),

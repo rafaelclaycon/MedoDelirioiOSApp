@@ -31,7 +31,8 @@ extension LocalDatabase {
         let update_event_id = Expression<String>("updateEventId")
 
         do {
-            for row in try db.prepare(syncLogTable.order(date_time.desc).limit(20)) { // .filter(log_type == "\"error\"")
+            let rows = try db.prepareRowIterator(syncLogTable.order(date_time.desc).limit(20)) // .filter(log_type == "\"error\"")
+            while let row = try rows.failableNext() {
                 syncLogs.append(
                     SyncLog(
                         id: row[id],

@@ -37,7 +37,7 @@ extension LocalDatabase {
             .filter(playSentToServerCol == false)
             .order(playDateTimeCol.asc)
             .limit(limit)
-        return try db.prepare(query).map(playLog(from:))
+        return try db.prepareRowIterator(query).map(playLog(from:))
     }
 
     func markUserPlayLogsAsSent(logIds: [String]) throws {
@@ -47,7 +47,7 @@ extension LocalDatabase {
     }
 
     func allUserPlayLogs() throws -> [UserPlayLog] {
-        try db.prepare(userPlayLogTable.order(playDateTimeCol.desc)).map(playLog(from:))
+        try db.prepareRowIterator(userPlayLogTable.order(playDateTimeCol.desc)).map(playLog(from:))
     }
 
     func deleteAllUserPlayLogs() throws {
@@ -69,7 +69,7 @@ extension LocalDatabase {
         let authorName = Expression<String>("name")
         let authorPhoto = Expression<String?>("photo")
 
-        return try db.prepare(
+        return try db.prepareRowIterator(
             tappedSoundPlays(in: interval)
                 .join(soundTable, on: userPlayLogTable[playContentIdCol] == soundTable[soundId])
                 .join(author, on: soundTable[authorIdOnSounds] == author[authorId])

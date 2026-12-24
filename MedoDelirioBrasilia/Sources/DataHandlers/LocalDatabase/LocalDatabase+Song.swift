@@ -45,7 +45,8 @@ extension LocalDatabase {
             query = query.filter(isOffensive == false)
         }
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             queriedGenres.append(try song(from: row, genreName: row[musicGenreTable[genreName]]))
         }
         return queriedGenres
@@ -67,7 +68,8 @@ extension LocalDatabase {
             .join(musicGenreTable, on: songTable[genreId] == musicGenreTable[id])
             .filter(songTable[id] == songId)
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             queriedSongs.append(try song(from: row, genreName: row[musicGenreTable[name]]))
         }
         return queriedSongs.first
@@ -120,7 +122,8 @@ extension LocalDatabase {
             .join(musicGenreTable, on: songTable[genreId] == musicGenreTable[id])
             .filter(songIds.contains(songTable[id]))
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             let song = try song(from: row, genreName: row[musicGenreTable[name]])
             queriedSongs[song.id] = song
         }

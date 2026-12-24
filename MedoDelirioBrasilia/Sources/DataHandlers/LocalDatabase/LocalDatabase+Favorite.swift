@@ -17,7 +17,8 @@ extension LocalDatabase {
     func favorites() throws -> [Favorite] {
         var queriedFavorites = [Favorite]()
 
-        for queriedFavorite in try db.prepare(favorite) {
+        let rows = try db.prepareRowIterator(favorite)
+        while let queriedFavorite = try rows.failableNext() {
             queriedFavorites.append(try queriedFavorite.decode())
         }
         return queriedFavorites
@@ -49,7 +50,8 @@ extension LocalDatabase {
         let dateAdded = Expression<Date>("dateAdded")
 
         var result = [String: Date]()
-        for row in try db.prepare(favorite) {
+        let rows = try db.prepareRowIterator(favorite)
+        while let row = try rows.failableNext() {
             result[row[contentId]] = row[dateAdded]
         }
         return result
@@ -71,7 +73,8 @@ extension LocalDatabase {
         let unfavoritedAt = Expression<Date>("unfavoritedAt")
 
         var result = [String: Date]()
-        for row in try db.prepare(favoriteTombstoneTable) {
+        let rows = try db.prepareRowIterator(favoriteTombstoneTable)
+        while let row = try rows.failableNext() {
             result[row[contentId]] = row[unfavoritedAt]
         }
         return result

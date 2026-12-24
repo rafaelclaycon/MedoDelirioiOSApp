@@ -19,7 +19,8 @@ extension LocalDatabase {
         let updatedAt = Expression<Date>("updatedAt")
 
         var result = [String: (currentTime: Double, duration: Double, updatedAt: Date)]()
-        for row in try db.prepare(episodeProgressTable) {
+        let rows = try db.prepareRowIterator(episodeProgressTable)
+        while let row = try rows.failableNext() {
             result[row[episodeId]] = (currentTime: row[currentTime], duration: row[duration], updatedAt: row[updatedAt])
         }
         return result
@@ -52,7 +53,8 @@ extension LocalDatabase {
         let clearedAt = Expression<Date>("clearedAt")
 
         var result = [String: Date]()
-        for row in try db.prepare(episodeProgressTombstoneTable) {
+        let rows = try db.prepareRowIterator(episodeProgressTombstoneTable)
+        while let row = try rows.failableNext() {
             result[row[episodeId]] = row[clearedAt]
         }
         return result

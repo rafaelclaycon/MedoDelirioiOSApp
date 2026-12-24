@@ -32,7 +32,8 @@ extension LocalDatabase {
 
     func allEpisodeListenLogs() throws -> [EpisodeListenLog] {
         var logs = [EpisodeListenLog]()
-        for row in try db.prepare(episodeListenLogTable.order(startedAtCol.desc)) {
+        let rows = try db.prepareRowIterator(episodeListenLogTable.order(startedAtCol.desc))
+        while let row = try rows.failableNext() {
             logs.append(
                 EpisodeListenLog(
                     id: row[listenIdCol],
@@ -53,7 +54,8 @@ extension LocalDatabase {
             .order(startedAtCol.desc)
 
         var logs = [EpisodeListenLog]()
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             logs.append(
                 EpisodeListenLog(
                     id: row[listenIdCol],
@@ -70,7 +72,8 @@ extension LocalDatabase {
 
     func allListenDates() throws -> [Date] {
         var dates = [Date]()
-        for row in try db.prepare(episodeListenLogTable.select(startedAtCol)) {
+        let rows = try db.prepareRowIterator(episodeListenLogTable.select(startedAtCol))
+        while let row = try rows.failableNext() {
             dates.append(row[startedAtCol])
         }
         return dates

@@ -25,7 +25,8 @@ extension LocalDatabase {
         var queriedAuthors = [Author]()
         let author_id = Expression<String>("authorId")
 
-        for queriedAuthor in try db.prepare(author) {
+        let rows = try db.prepareRowIterator(author)
+        while let queriedAuthor = try rows.failableNext() {
             var author: Author = try queriedAuthor.decode()
             let soundsCount = try db.scalar(soundTable.filter(author_id == author.id).count)
             author.soundCount = soundsCount
@@ -38,7 +39,8 @@ extension LocalDatabase {
         var queriedItems = [Author]()
         let id = Expression<String>("id")
         let query = author.filter(id == authorId)
-        for queriedItem in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let queriedItem = try rows.failableNext() {
             queriedItems.append(try queriedItem.decode())
         }
         return queriedItems.first

@@ -47,7 +47,8 @@ extension LocalDatabase {
     func getAllUserShareLogs() throws -> [UserShareLog] {
         var queriedItems = [UserShareLog]()
 
-        for queriedItem in try db.prepare(userShareLog) {
+        let rows = try db.prepareRowIterator(userShareLog)
+        while let queriedItem = try rows.failableNext() {
             queriedItems.append(try queriedItem.decode())
         }
         return queriedItems
@@ -71,7 +72,8 @@ extension LocalDatabase {
     func getAllNetworkCallLogs() throws -> [NetworkCallLog] {
         var queriedItems = [NetworkCallLog]()
 
-        for queriedItem in try db.prepare(networkCallLog) {
+        let rows = try db.prepareRowIterator(networkCallLog)
+        while let queriedItem = try rows.failableNext() {
             queriedItems.append(try queriedItem.decode())
         }
         return queriedItems

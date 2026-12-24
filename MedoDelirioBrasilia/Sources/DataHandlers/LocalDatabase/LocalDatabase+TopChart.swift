@@ -46,7 +46,7 @@ extension LocalDatabase {
         let dateTime = Expression<Date>("dateTime")
 
         let contentCount = content_id.count
-        for row in try db.prepare(
+        let rows = try db.prepareRowIterator(
             userShareLog
                 .join(soundTable, on: userShareLog[content_id] == soundTable[soundId])
                 .join(author, on: soundTable[authorIdOnSounds] == author[authorId])
@@ -56,7 +56,8 @@ extension LocalDatabase {
                 .group(userShareLog[content_id])
                 .order(contentCount.desc)
                 .limit(limit)
-        ) {
+        )
+        while let row = try rows.failableNext() {
             result.append(
                 TopChartItem(
                     id: "",
@@ -90,7 +91,7 @@ extension LocalDatabase {
         let authorName = Expression<String>("name")
 
         let totalShareCount = share_count.sum
-        for row in try db.prepare(
+        let rows = try db.prepareRowIterator(
             audienceSharingStatistic
                 .join(soundTable, on: audienceSharingStatistic[content_id] == soundTable[soundId])
                 .join(author, on: soundTable[authorIdOnSounds] == author[authorId])
@@ -100,7 +101,8 @@ extension LocalDatabase {
                 .group(audienceSharingStatistic[content_id])
                 .order(totalShareCount.desc)
                 .limit(10)
-        ) {
+        )
+        while let row = try rows.failableNext() {
             result.append(
                 TopChartItem(
                     id: "",
@@ -136,7 +138,7 @@ extension LocalDatabase {
         let dateTime = Expression<Date>("dateTime")
 
         let contentCount = content_id.count
-        return try db.prepare(
+        return try db.prepareRowIterator(
             userShareLog
                 .join(soundTable, on: userShareLog[content_id] == soundTable[soundId])
                 .join(author, on: soundTable[authorIdOnSounds] == author[authorId])
@@ -188,7 +190,7 @@ extension LocalDatabase {
             let filtered = withPhotoOnly
                 ? query.filter(author[authorPhoto] != nil && author[authorPhoto] != "")
                 : query
-            for row in try db.prepare(filtered) {
+            if let row = try db.prepareRowIterator(filtered).failableNext() {
                 return TopAuthorItem(
                     authorId: row[author[authorId]],
                     authorName: row[author[authorName]],
@@ -204,7 +206,7 @@ extension LocalDatabase {
         let content_type = Expression<Int>("contentType")
         let date_time = Expression<Date>("dateTime")
 
-        return try db.prepare(
+        return try db.prepareRowIterator(
             userShareLog
                 .select(userShareLog[date_time])
                 .where(userShareLog[content_type] == 0 || userShareLog[content_type] == 2)
@@ -226,7 +228,7 @@ extension LocalDatabase {
         let authorName = Expression<String>("name")
         let authorPhoto = Expression<String?>("photo")
 
-        return try db.prepare(
+        return try db.prepareRowIterator(
             userShareLog
                 .join(soundTable, on: userShareLog[content_id] == soundTable[soundId])
                 .join(author, on: soundTable[authorIdOnSounds] == author[authorId])

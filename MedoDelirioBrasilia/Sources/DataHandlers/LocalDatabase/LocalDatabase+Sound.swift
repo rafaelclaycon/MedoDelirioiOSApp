@@ -51,7 +51,8 @@ extension LocalDatabase {
             query = query.filter(isOffensive == false)
         }
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
         }
         return queriedSounds
@@ -70,7 +71,8 @@ extension LocalDatabase {
             .join(author, on: soundTable[authorId] == author[authorTableId])
             .filter(soundTable[id] == soundId)
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
         }
         return queriedSounds.first
@@ -89,7 +91,8 @@ extension LocalDatabase {
             .join(author, on: soundTable[authorId] == author[authorTableId])
             .filter(soundIds.contains(soundTable[id]))
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             let sound = try sound(from: row, authorName: row[author[authorName]])
             queriedSounds[sound.id] = sound
         }
@@ -124,7 +127,8 @@ extension LocalDatabase {
             query = query.filter(isOffensive == false)
         }
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
         }
         return queriedSounds
@@ -217,7 +221,8 @@ extension LocalDatabase {
             .join(author, on: soundTable[authorId] == author[authorTableId])
             .filter(soundTable[description].like("%\(searchText)%"))
 
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
         }
 

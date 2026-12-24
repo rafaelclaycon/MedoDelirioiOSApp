@@ -25,7 +25,8 @@ extension LocalDatabase {
             .order(timestampCol.asc)
 
         var bookmarks = [EpisodeBookmark]()
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             bookmarks.append(
                 EpisodeBookmark(
                     id: row[idCol],
@@ -43,7 +44,8 @@ extension LocalDatabase {
     func allBookmarkedEpisodeIDs() throws -> Set<String> {
         let query = episodeBookmarkTable.select(distinct: episodeIdCol)
         var ids = Set<String>()
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             ids.insert(row[episodeIdCol])
         }
         return ids
@@ -55,7 +57,8 @@ extension LocalDatabase {
             .order(createdAtCol.asc)
 
         var dates = [Date]()
-        for row in try db.prepare(query) {
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
             dates.append(row[createdAtCol])
         }
         return dates

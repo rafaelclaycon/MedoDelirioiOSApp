@@ -25,7 +25,7 @@ extension LocalDatabase {
 
     func allPodcastEpisodes() throws -> [PodcastEpisode] {
         let query = podcastEpisodeTable.order(Columns.pubDate.desc)
-        return try db.prepare(query).compactMap { row -> PodcastEpisode? in
+        return try db.prepareRowIterator(query).compactMap { row -> PodcastEpisode? in
             guard let audioURL = URL(string: row[Columns.audioURL]) else { return nil }
             return PodcastEpisode(
                 id: row[Columns.id],
@@ -42,7 +42,7 @@ extension LocalDatabase {
 
     func podcastEpisode(id: String) throws -> PodcastEpisode? {
         let query = podcastEpisodeTable.filter(Columns.id == id).limit(1)
-        return try db.prepare(query).compactMap { row -> PodcastEpisode? in
+        return try db.prepareRowIterator(query).compactMap { row -> PodcastEpisode? in
             guard let audioURL = URL(string: row[Columns.audioURL]) else { return nil }
             return PodcastEpisode(
                 id: row[Columns.id],
