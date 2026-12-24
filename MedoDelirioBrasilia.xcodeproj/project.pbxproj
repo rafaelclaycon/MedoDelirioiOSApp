@@ -769,7 +769,7 @@
 			repositoryURL = "https://github.com/nmdias/FeedKit";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 10.4.0;
+				minimumVersion = 10.10.4;
 			};
 		};
 		D94656D728450535008B4785 /* XCRemoteSwiftPackageReference "SQLiteMigrationManager" */ = {
@@ -777,7 +777,7 @@
 			repositoryURL = "https://github.com/garriguv/SQLiteMigrationManager.swift";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.8.0;
+				minimumVersion = 0.8.3;
 			};
 		};
 		D95437182F61021D007F6093 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
@@ -785,7 +785,7 @@
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 12.10.0;
+				minimumVersion = 13.3.0;
 			};
 		};
 		D9943F18286406AF002C6B97 /* XCRemoteSwiftPackageReference "Kingfisher" */ = {
@@ -793,15 +793,15 @@
 			repositoryURL = "https://github.com/onevcat/Kingfisher";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 8.5.0;
+				minimumVersion = 8.17.2;
 			};
 		};
 		D9E69590283D2E2C00C341B2 /* XCRemoteSwiftPackageReference "SQLite" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/stephencelis/SQLite.swift";
+			repositoryURL = "https://github.com/jberkel/SQLite.swift";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.15.4;
+				minimumVersion = 0.18.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
