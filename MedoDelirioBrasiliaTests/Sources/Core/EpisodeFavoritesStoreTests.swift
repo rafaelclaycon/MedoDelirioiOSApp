@@ -63,7 +63,7 @@ struct EpisodeFavoritesStoreTests {
         try fakeDatabase.insertEpisodeFavorite(episodeId: "ep-1", dateAdded: date)
         try fakeDatabase.upsertEpisodeFavoriteTombstone(episodeId: "ep-2", unfavoritedAt: date)
 
-        let records = sut.syncRecords()
+        let records = try sut.syncRecords()
 
         #expect(records["ep-1"] == EpisodeFavoriteRecord(isFavorite: true, updatedAt: date))
         #expect(records["ep-2"] == EpisodeFavoriteRecord(isFavorite: false, updatedAt: date))

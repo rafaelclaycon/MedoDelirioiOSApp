@@ -94,12 +94,15 @@ final class EpisodeProgressStore {
     // MARK: - iCloud Sync
 
     /// Every position and clearing this device knows about, as sent to iCloud.
-    func syncRecords() -> [String: EpisodeProgressRecord] {
+    ///
+    /// Throws when the database can't be read. An empty result would tell the sync this
+    /// device has nothing, letting older iCloud records replace what's here.
+    func syncRecords() throws -> [String: EpisodeProgressRecord] {
         var records = [String: EpisodeProgressRecord]()
-        for (id, clearedAt) in (try? database.allEpisodeProgressTombstones()) ?? [:] {
+        for (id, clearedAt) in try database.allEpisodeProgressTombstones() {
             records[id] = .cleared(at: clearedAt)
         }
-        for (id, value) in (try? database.allEpisodeProgress()) ?? [:] {
+        for (id, value) in try database.allEpisodeProgress() {
             let record = EpisodeProgressRecord(
                 currentTime: value.currentTime,
                 duration: value.duration,

@@ -63,7 +63,7 @@ struct EpisodePlayedStoreTests {
         try fakeDatabase.insertEpisodePlayed(episodeId: "ep-1", dateMarked: date)
         try fakeDatabase.upsertEpisodePlayedTombstone(episodeId: "ep-2", unmarkedAt: date)
 
-        let records = sut.syncRecords()
+        let records = try sut.syncRecords()
 
         #expect(records["ep-1"] == EpisodePlayedRecord(isPlayed: true, updatedAt: date))
         #expect(records["ep-2"] == EpisodePlayedRecord(isPlayed: false, updatedAt: date))

@@ -109,7 +109,7 @@ struct EpisodeProgressStoreTests {
         try fakeDatabase.upsertEpisodeProgress(episodeId: "ep-1", currentTime: 30, duration: 120, updatedAt: date)
         try fakeDatabase.upsertEpisodeProgressTombstone(episodeId: "ep-2", clearedAt: date)
 
-        let records = sut.syncRecords()
+        let records = try sut.syncRecords()
 
         #expect(records["ep-1"] == EpisodeProgressRecord(currentTime: 30, duration: 120, updatedAt: date, isCleared: false))
         #expect(records["ep-2"] == .cleared(at: date))

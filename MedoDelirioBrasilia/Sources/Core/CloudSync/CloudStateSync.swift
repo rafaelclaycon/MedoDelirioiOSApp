@@ -164,39 +164,57 @@ final class CloudStateSync {
         guard isEnabled() else { return }
         deviceRegistry?.checkIn()
         let date = now()
-        syncProgress(now: date)
-        syncMarks(
-            key: Self.playedKey,
-            local: playedStore.syncRecords(),
-            apply: playedStore.applyRemote,
-            pruneLocalTombstones: playedStore.pruneTombstones,
-            now: date
-        )
-        syncMarks(
-            key: Self.favoriteKey,
-            local: favoriteStore.syncRecords(),
-            apply: favoriteStore.applyRemote,
-            pruneLocalTombstones: favoriteStore.pruneTombstones,
-            now: date
-        )
-
-        // Before anything from the cloud can touch them.
-        let contentFavorites = contentFavoriteStore.favoriteDates()
-        favoritesBackup.backUpBeforeSync(favorites: contentFavorites)
-        syncMarks(
-            key: Self.contentFavoriteKey,
-            local: contentFavoriteStore.syncRecords(),
-            apply: contentFavoriteStore.applyRemote,
-            pruneLocalTombstones: contentFavoriteStore.pruneTombstones,
-            maxLiveRecords: Self.maxLiveContentFavoriteRecords,
-            didApply: contentFavoriteStore.didApplyRemoteChanges,
-            now: date
-        )
+        skippingOnFailedRead(Self.progressKey) {
+            try syncProgress(now: date)
+        }
+        skippingOnFailedRead(Self.playedKey) {
+            syncMarks(
+                key: Self.playedKey,
+                local: try playedStore.syncRecords(),
+                apply: playedStore.applyRemote,
+                pruneLocalTombstones: playedStore.pruneTombstones,
+                now: date
+            )
+        }
+        skippingOnFailedRead(Self.favoriteKey) {
+            syncMarks(
+                key: Self.favoriteKey,
+                local: try favoriteStore.syncRecords(),
+                apply: favoriteStore.applyRemote,
+                pruneLocalTombstones: favoriteStore.pruneTombstones,
+                now: date
+            )
+        }
+        skippingOnFailedRead(Self.contentFavoriteKey) {
+            // Before anything from the cloud can touch them.
+            let contentFavorites = try contentFavoriteStore.favoriteDates()
+            favoritesBackup.backUpBeforeSync(favorites: contentFavorites)
+            syncMarks(
+                key: Self.contentFavoriteKey,
+                local: try contentFavoriteStore.syncRecords(),
+                apply: contentFavoriteStore.applyRemote,
+                pruneLocalTombstones: contentFavoriteStore.pruneTombstones,
+                maxLiveRecords: Self.maxLiveContentFavoriteRecords,
+                didApply: contentFavoriteStore.didApplyRemoteChanges,
+                now: date
+            )
+        }
     }
 
-    private func syncProgress(now date: Date) {
+    /// Runs one kind of state's sync, leaving both this device and iCloud as they were if
+    /// what's stored here can't be read. The other kinds still sync, and the next sync
+    /// tries this one again.
+    private func skippingOnFailedRead(_ key: String, _ syncState: () throws -> Void) {
+        do {
+            try syncState()
+        } catch {
+            logger.error("Skipped syncing \(key, privacy: .public), couldn't read the local copy: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func syncProgress(now date: Date) throws {
         let remote: [String: EpisodeProgressRecord] = read(Self.progressKey)
-        let result = Self.merge(local: progressStore.syncRecords(), remote: remote)
+        let result = try Self.merge(local: progressStore.syncRecords(), remote: remote)
         let horizon = date.addingTimeInterval(-Self.tombstoneLifetime)
 
         for (id, record) in result.toApply where !isEpisodeActive(id) {

@@ -46,12 +46,15 @@ final class EpisodeFavoritesStore {
     // MARK: - iCloud Sync
 
     /// Every favorite and unfavorite this device knows about, as sent to iCloud.
-    func syncRecords() -> [String: EpisodeFavoriteRecord] {
+    ///
+    /// Throws when the database can't be read. An empty result would tell the sync this
+    /// device has nothing, letting older iCloud records replace what's here.
+    func syncRecords() throws -> [String: EpisodeFavoriteRecord] {
         var records = [String: EpisodeFavoriteRecord]()
-        for (id, unfavoritedAt) in (try? database.allEpisodeFavoriteTombstones()) ?? [:] {
+        for (id, unfavoritedAt) in try database.allEpisodeFavoriteTombstones() {
             records[id] = EpisodeFavoriteRecord(isFavorite: false, updatedAt: unfavoritedAt)
         }
-        for (id, dateAdded) in (try? database.allEpisodeFavoriteDates()) ?? [:] {
+        for (id, dateAdded) in try database.allEpisodeFavoriteDates() {
             let record = EpisodeFavoriteRecord(isFavorite: true, updatedAt: dateAdded)
             if let existing = records[id], existing.isNewer(than: record) { continue }
             records[id] = record

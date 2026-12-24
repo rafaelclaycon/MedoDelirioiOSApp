@@ -47,18 +47,22 @@ final class ContentFavoritesSyncStore {
         }
     }
 
-    /// When each current favorite was added, for backups.
-    func favoriteDates() -> [String: Date] {
-        (try? database.allFavoriteDates()) ?? [:]
+    /// When each current favorite was added, for backups. Throws when the database can't
+    /// be read, so a failure isn't backed up as having no favorites.
+    func favoriteDates() throws -> [String: Date] {
+        try database.allFavoriteDates()
     }
 
     /// Every favorite and unfavorite this device knows about, as sent to iCloud.
-    func syncRecords() -> [String: ContentFavoriteRecord] {
+    ///
+    /// Throws when the database can't be read. An empty result would tell the sync this
+    /// device has nothing, letting older iCloud records replace what's here.
+    func syncRecords() throws -> [String: ContentFavoriteRecord] {
         var records = [String: ContentFavoriteRecord]()
-        for (id, unfavoritedAt) in (try? database.allFavoriteTombstones()) ?? [:] {
+        for (id, unfavoritedAt) in try database.allFavoriteTombstones() {
             records[id] = ContentFavoriteRecord(isFavorite: false, updatedAt: unfavoritedAt)
         }
-        for (id, dateAdded) in favoriteDates() {
+        for (id, dateAdded) in try favoriteDates() {
             let record = ContentFavoriteRecord(isFavorite: true, updatedAt: dateAdded)
             if let existing = records[id], existing.isNewer(than: record) { continue }
             records[id] = record

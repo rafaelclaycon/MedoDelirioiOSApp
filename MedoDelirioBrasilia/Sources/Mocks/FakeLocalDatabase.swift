@@ -15,6 +15,26 @@ enum CustomSQLiteError: Error {
 
 class FakeLocalDatabase: LocalDatabaseProtocol {
 
+    /// The reads iCloud sync depends on.
+    enum SyncRead: CaseIterable {
+        case allFavoriteDates
+        case allFavoriteTombstones
+        case allEpisodeFavoriteDates
+        case allEpisodeFavoriteTombstones
+        case allEpisodePlayedDates
+        case allEpisodePlayedTombstones
+        case allEpisodeProgress
+        case allEpisodeProgressTombstones
+    }
+
+    /// Reads that throw, as when SQLite fails partway through the rows.
+    var failingSyncReads = Set<SyncRead>()
+
+    private func throwIfFailing(_ read: SyncRead) throws {
+        guard failingSyncReads.contains(read) else { return }
+        throw CustomSQLiteError.queryError(message: "disk I/O error")
+    }
+
     var folders = [UserFolder]()
     var contentInsideFolder = [UserFolderContent]()
     var localUpdates = [UpdateEvent]()
@@ -105,11 +125,17 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
         favoriteDates.removeValue(forKey: contentId)
     }
 
-    func allFavoriteDates() throws -> [String: Date] { favoriteDates }
+    func allFavoriteDates() throws -> [String: Date] {
+        try throwIfFailing(.allFavoriteDates)
+        return favoriteDates
+    }
     func upsertFavorite(contentId: String, dateAdded: Date) throws {
         favoriteDates[contentId] = dateAdded
     }
-    func allFavoriteTombstones() throws -> [String: Date] { favoriteTombstones }
+    func allFavoriteTombstones() throws -> [String: Date] {
+        try throwIfFailing(.allFavoriteTombstones)
+        return favoriteTombstones
+    }
     func upsertFavoriteTombstone(contentId: String, unfavoritedAt: Date) throws {
         favoriteTombstones[contentId] = unfavoritedAt
     }
@@ -403,14 +429,20 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     var episodeFavoriteTombstones: [String: Date] = [:]
 
     func allEpisodeFavoriteIDs() throws -> Set<String> { Set(episodeFavorites.keys) }
-    func allEpisodeFavoriteDates() throws -> [String: Date] { episodeFavorites }
+    func allEpisodeFavoriteDates() throws -> [String: Date] {
+        try throwIfFailing(.allEpisodeFavoriteDates)
+        return episodeFavorites
+    }
     func insertEpisodeFavorite(episodeId: String, dateAdded: Date) throws {
         episodeFavorites[episodeId] = dateAdded
     }
     func deleteEpisodeFavorite(episodeId: String) throws {
         episodeFavorites.removeValue(forKey: episodeId)
     }
-    func allEpisodeFavoriteTombstones() throws -> [String: Date] { episodeFavoriteTombstones }
+    func allEpisodeFavoriteTombstones() throws -> [String: Date] {
+        try throwIfFailing(.allEpisodeFavoriteTombstones)
+        return episodeFavoriteTombstones
+    }
     func upsertEpisodeFavoriteTombstone(episodeId: String, unfavoritedAt: Date) throws {
         episodeFavoriteTombstones[episodeId] = unfavoritedAt
     }
@@ -427,14 +459,20 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     var episodePlayedTombstones: [String: Date] = [:]
 
     func allEpisodePlayedIDs() throws -> Set<String> { Set(episodePlayed.keys) }
-    func allEpisodePlayedDates() throws -> [String: Date] { episodePlayed }
+    func allEpisodePlayedDates() throws -> [String: Date] {
+        try throwIfFailing(.allEpisodePlayedDates)
+        return episodePlayed
+    }
     func insertEpisodePlayed(episodeId: String, dateMarked: Date) throws {
         episodePlayed[episodeId] = dateMarked
     }
     func deleteEpisodePlayed(episodeId: String) throws {
         episodePlayed.removeValue(forKey: episodeId)
     }
-    func allEpisodePlayedTombstones() throws -> [String: Date] { episodePlayedTombstones }
+    func allEpisodePlayedTombstones() throws -> [String: Date] {
+        try throwIfFailing(.allEpisodePlayedTombstones)
+        return episodePlayedTombstones
+    }
     func upsertEpisodePlayedTombstone(episodeId: String, unmarkedAt: Date) throws {
         episodePlayedTombstones[episodeId] = unmarkedAt
     }
@@ -450,14 +488,20 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     var episodeProgress: [String: (currentTime: Double, duration: Double, updatedAt: Date)] = [:]
     var episodeProgressTombstones: [String: Date] = [:]
 
-    func allEpisodeProgress() throws -> [String: (currentTime: Double, duration: Double, updatedAt: Date)] { episodeProgress }
+    func allEpisodeProgress() throws -> [String: (currentTime: Double, duration: Double, updatedAt: Date)] {
+        try throwIfFailing(.allEpisodeProgress)
+        return episodeProgress
+    }
     func upsertEpisodeProgress(episodeId: String, currentTime: Double, duration: Double, updatedAt: Date) throws {
         episodeProgress[episodeId] = (currentTime, duration, updatedAt)
     }
     func deleteEpisodeProgress(episodeId: String) throws {
         episodeProgress.removeValue(forKey: episodeId)
     }
-    func allEpisodeProgressTombstones() throws -> [String: Date] { episodeProgressTombstones }
+    func allEpisodeProgressTombstones() throws -> [String: Date] {
+        try throwIfFailing(.allEpisodeProgressTombstones)
+        return episodeProgressTombstones
+    }
     func upsertEpisodeProgressTombstone(episodeId: String, clearedAt: Date) throws {
         episodeProgressTombstones[episodeId] = clearedAt
     }

@@ -415,6 +415,88 @@ struct CloudStateSyncTests {
         #expect(Set(pruned.keys) == ["newest", "middle", "removed"])
     }
 
+    // MARK: - Failed database reads
+
+    /// iCloud holds an older record against every change made here. Reading this device as
+    /// empty would let them all through.
+    private func seedNewerLocalStateThanCloud() throws {
+        let older = now.addingTimeInterval(-60)
+        try fakeDatabase.upsertEpisodeProgress(episodeId: "live", currentTime: 30, duration: 3600, updatedAt: now)
+        try fakeDatabase.upsertEpisodeProgressTombstone(episodeId: "removed", clearedAt: now)
+        try fakeDatabase.insertEpisodePlayed(episodeId: "live", dateMarked: now)
+        try fakeDatabase.upsertEpisodePlayedTombstone(episodeId: "removed", unmarkedAt: now)
+        try fakeDatabase.insertEpisodeFavorite(episodeId: "live", dateAdded: now)
+        try fakeDatabase.upsertEpisodeFavoriteTombstone(episodeId: "removed", unfavoritedAt: now)
+        try fakeDatabase.upsertFavorite(contentId: "live", dateAdded: now)
+        try fakeDatabase.upsertFavoriteTombstone(contentId: "removed", unfavoritedAt: now)
+
+        try putInCloud([
+            "live": progress(0, at: older, cleared: true), "removed": progress(900, at: older)
+        ], key: CloudStateSync.progressKey)
+        try putInCloud([
+            "live": EpisodePlayedRecord(isPlayed: false, updatedAt: older),
+            "removed": EpisodePlayedRecord(isPlayed: true, updatedAt: older)
+        ], key: CloudStateSync.playedKey)
+        try putInCloud([
+            "live": EpisodeFavoriteRecord(isFavorite: false, updatedAt: older),
+            "removed": EpisodeFavoriteRecord(isFavorite: true, updatedAt: older)
+        ], key: CloudStateSync.favoriteKey)
+        try putInCloud([
+            "live": ContentFavoriteRecord(isFavorite: false, updatedAt: older),
+            "removed": ContentFavoriteRecord(isFavorite: true, updatedAt: older)
+        ], key: CloudStateSync.contentFavoriteKey)
+    }
+
+    private func key(for read: FakeLocalDatabase.SyncRead) -> String {
+        switch read {
+        case .allEpisodeProgress, .allEpisodeProgressTombstones: CloudStateSync.progressKey
+        case .allEpisodePlayedDates, .allEpisodePlayedTombstones: CloudStateSync.playedKey
+        case .allEpisodeFavoriteDates, .allEpisodeFavoriteTombstones: CloudStateSync.favoriteKey
+        case .allFavoriteDates, .allFavoriteTombstones: CloudStateSync.contentFavoriteKey
+        }
+    }
+
+    @Test(arguments: FakeLocalDatabase.SyncRead.allCases)
+    func sync_whenAReadFails_shouldSkipOnlyThatKindOfState(read: FakeLocalDatabase.SyncRead) throws {
+        try seedNewerLocalStateThanCloud()
+        let sut = makeSUT()
+        let cloudBefore = cloud.values
+        fakeDatabase.failingSyncReads = [read]
+
+        sut.sync.sync()
+
+        // Nothing here was replaced by the older cloud records.
+        #expect(fakeDatabase.episodeProgress.mapValues(\.updatedAt) == ["live": now])
+        #expect(fakeDatabase.episodeProgressTombstones == ["removed": now])
+        #expect(fakeDatabase.episodePlayed == ["live": now])
+        #expect(fakeDatabase.episodePlayedTombstones == ["removed": now])
+        #expect(fakeDatabase.episodeFavorites == ["live": now])
+        #expect(fakeDatabase.episodeFavoriteTombstones == ["removed": now])
+        #expect(fakeDatabase.favoriteDates == ["live": now])
+        #expect(fakeDatabase.favoriteTombstones == ["removed": now])
+
+        // Only the kind that couldn't be read stayed as it was in iCloud.
+        let keys = [CloudStateSync.progressKey, CloudStateSync.playedKey, CloudStateSync.favoriteKey, CloudStateSync.contentFavoriteKey]
+        let unchanged = keys.filter { cloud.values[$0] == cloudBefore[$0] }
+        #expect(unchanged == [key(for: read)])
+    }
+
+    @Test
+    func sync_whenFavoritesCantBeRead_shouldNotBackUpUntilTheyCan() throws {
+        try fakeDatabase.upsertFavorite(contentId: "sound-1", dateAdded: now)
+        let sut = makeSUT()
+        fakeDatabase.failingSyncReads = [.allFavoriteDates]
+
+        sut.sync.sync()
+        #expect(sut.backup.backups().isEmpty)
+
+        fakeDatabase.failingSyncReads = []
+        sut.sync.sync()
+        #expect(sut.backup.backups().map(\.count) == [1])
+        let pushed = try cloudRecords(CloudStateSync.contentFavoriteKey, as: ContentFavoriteRecord.self)
+        #expect(pushed["sound-1"]?.isFavorite == true)
+    }
+
     // MARK: - Setting and bad data
 
     @Test

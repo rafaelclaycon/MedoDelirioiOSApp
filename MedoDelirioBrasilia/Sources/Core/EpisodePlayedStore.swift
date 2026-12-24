@@ -46,12 +46,15 @@ final class EpisodePlayedStore {
     // MARK: - iCloud Sync
 
     /// Every mark and unmark this device knows about, as sent to iCloud.
-    func syncRecords() -> [String: EpisodePlayedRecord] {
+    ///
+    /// Throws when the database can't be read. An empty result would tell the sync this
+    /// device has nothing, letting older iCloud records replace what's here.
+    func syncRecords() throws -> [String: EpisodePlayedRecord] {
         var records = [String: EpisodePlayedRecord]()
-        for (id, unmarkedAt) in (try? database.allEpisodePlayedTombstones()) ?? [:] {
+        for (id, unmarkedAt) in try database.allEpisodePlayedTombstones() {
             records[id] = EpisodePlayedRecord(isPlayed: false, updatedAt: unmarkedAt)
         }
-        for (id, dateMarked) in (try? database.allEpisodePlayedDates()) ?? [:] {
+        for (id, dateMarked) in try database.allEpisodePlayedDates() {
             let record = EpisodePlayedRecord(isPlayed: true, updatedAt: dateMarked)
             if let existing = records[id], existing.isNewer(than: record) { continue }
             records[id] = record
