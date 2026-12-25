@@ -8,6 +8,9 @@
 import SwiftUI
 import PhotosUI
 
+/// On the main actor because the view can miss a change made on another thread while it
+/// updates, which left the loading view off screen for the whole video generation.
+@MainActor
 @Observable
 class ShareAsVideoViewModel {
 
