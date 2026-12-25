@@ -123,7 +123,7 @@ enum ShareClipGenerator {
         start: TimeInterval,
         end: TimeInterval
     ) async throws -> URL {
-        let asset = AVAsset(url: sourceURL)
+        let asset = AVURLAsset(url: sourceURL)
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("shareclip_trim_\(UUID().uuidString).m4a")
 
@@ -134,16 +134,14 @@ enum ShareClipGenerator {
             throw ShareClipError.audioTrimFailed
         }
 
-        session.outputURL = outputURL
-        session.outputFileType = .m4a
         session.timeRange = CMTimeRange(
             start: CMTime(seconds: start, preferredTimescale: 600),
             end: CMTime(seconds: end, preferredTimescale: 600)
         )
 
-        await session.export()
-
-        guard session.status == .completed else {
+        do {
+            try await session.export(to: outputURL, as: .m4a)
+        } catch {
             throw ShareClipError.audioTrimFailed
         }
         return outputURL
@@ -273,8 +271,8 @@ enum ShareClipGenerator {
     ) async throws -> URL {
         let composition = AVMutableComposition()
 
-        let videoAsset = AVAsset(url: staticVideoURL)
-        let audioAsset = AVAsset(url: trimmedAudioURL)
+        let videoAsset = AVURLAsset(url: staticVideoURL)
+        let audioAsset = AVURLAsset(url: trimmedAudioURL)
 
         let videoTracks = try await videoAsset.loadTracks(withMediaType: .video)
         let audioTracks = try await audioAsset.loadTracks(withMediaType: .audio)
@@ -331,17 +329,10 @@ enum ShareClipGenerator {
             throw ShareClipError.exportFailed
         }
 
-        session.outputURL = outputURL
-        session.outputFileType = .mp4
         session.videoComposition = videoComposition
         session.shouldOptimizeForNetworkUse = true
 
-        await session.export()
-
-        guard session.status == .completed else {
-            if let error = session.error { throw error }
-            throw ShareClipError.exportFailed
-        }
+        try await session.export(to: outputURL, as: .mp4)
         return outputURL
     }
 
