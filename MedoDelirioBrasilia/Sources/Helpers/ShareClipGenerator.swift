@@ -197,59 +197,34 @@ enum ShareClipGenerator {
             AVVideoHeightKey: Int(size.height)
         ]
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-        // Source attributes must declare IOSurface-backed BGRA — otherwise VideoToolbox rejects the frames during downstream export with err=-12900.
-        let sourceAttributes: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: Int(size.width),
-            kCVPixelBufferHeightKey as String: Int(size.height),
-            kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any]
-        ]
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: input,
-            sourcePixelBufferAttributes: sourceAttributes
+        // The frames must be IOSurface-backed BGRA, otherwise VideoToolbox rejects them during downstream export with err=-12900.
+        var pixelBufferAttributes = CVPixelBufferCreationAttributes(
+            pixelFormatType: CVPixelFormatType(rawValue: kCVPixelFormatType_32BGRA),
+            size: CVImageSize(size)
         )
+        pixelBufferAttributes.backing = .ioSurface
 
-        writer.add(input)
-        writer.startWriting()
-        writer.startSession(atSourceTime: .zero)
+        let receiver = writer.inputPixelBufferReceiver(for: input, pixelBufferAttributes: pixelBufferAttributes)
 
-        guard let pool = adaptor.pixelBufferPool else {
-            throw ShareClipError.videoWriteFailed
-        }
-        var pixelBuffer: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer)
-        guard let buffer = pixelBuffer else {
-            throw ShareClipError.frameRenderFailed
-        }
-        CIContext().render(ciImage, to: buffer)
+        do {
+            try writer.start()
+            writer.startSession(atSourceTime: .zero)
 
-        let fps: Int32 = 30
-        let totalFrames = Int(ceil(duration * Double(fps)))
-
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            nonisolated(unsafe) var frameCount = 0
-            nonisolated(unsafe) var hasResumed = false
-            let queue = DispatchQueue(label: "com.medoedelirio.shareclip.videowriter")
-
-            input.requestMediaDataWhenReady(on: queue) {
-                while input.isReadyForMoreMediaData {
-                    guard !hasResumed else { return }
-                    guard writer.status == .writing else {
-                        hasResumed = true
-                        continuation.resume(throwing: ShareClipError.videoWriteFailed)
-                        return
-                    }
-                    guard frameCount < totalFrames else {
-                        input.markAsFinished()
-                        hasResumed = true
-                        continuation.resume()
-                        return
-                    }
-                    let time = CMTimeMake(value: Int64(frameCount), timescale: fps)
-                    adaptor.append(buffer, withPresentationTime: time)
-                    frameCount += 1
-                }
+            guard let pool = receiver.pixelBufferPool else {
+                throw ShareClipError.videoWriteFailed
             }
+            let buffer = try pool.makeMutablePixelBuffer()
+            buffer.withUnsafeBuffer { CIContext().render(ciImage, to: $0) }
+            let frame = CVReadOnlyPixelBuffer(buffer)
+
+            let fps: Int32 = 30
+            let totalFrames = Int(ceil(duration * Double(fps)))
+            for frameIndex in 0..<totalFrames {
+                try await receiver.append(frame, with: CMTime(value: Int64(frameIndex), timescale: fps))
+            }
+            receiver.finish()
+        } catch {
+            throw ShareClipError.videoWriteFailed
         }
 
         await writer.finishWriting()
