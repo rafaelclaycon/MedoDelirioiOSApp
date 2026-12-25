@@ -237,7 +237,7 @@ struct GameView: View {
 
     /// Long enough for a slow connection, short enough not to leave someone staring at
     /// a spinner mid-game.
-    static let photoTimeout: TimeInterval = 8
+    nonisolated static let photoTimeout: TimeInterval = 8
 
     /// Swaps the round for a spare, and reports the photo so it can be fixed.
     ///

@@ -648,7 +648,7 @@ final class TranscriptDownloadService {
 
     /// Entries older than this are dropped on every append, so the file this rewrites
     /// on each call stays bounded instead of growing for as long as the app is used.
-    private static let logRetention: TimeInterval = 30 * 24 * 60 * 60
+    nonisolated private static let logRetention: TimeInterval = 30 * 24 * 60 * 60
 
     private func appendLog(_ message: String) {
         let entry = TranscriptLogEntry(date: .now, message: message)
