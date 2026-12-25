@@ -115,12 +115,8 @@ struct HowReactionsWorkView: View {
                         Spacer()
                     }
 
-                    (
-                        Text("Toque em ") +
-                        Text(Image(systemName: "square.and.arrow.up")) +
-                        Text(" em uma reação para compartilhar um link que vai levar os seus amigos àquela tela específica do app Medo e Delírio iOS.\n\nAo invés de prints ou as vírgulas por si só, deixe seu amigo explorar a reação no seu próprio tempo.\n\nDisponível apenas nas plataformas Apple.")
-                    )
-                    .multilineTextAlignment(.leading)
+                    Text("Toque em \(Image(systemName: "square.and.arrow.up")) em uma reação para compartilhar um link que vai levar os seus amigos àquela tela específica do app Medo e Delírio iOS.\n\nAo invés de prints ou as vírgulas por si só, deixe seu amigo explorar a reação no seu próprio tempo.\n\nDisponível apenas nas plataformas Apple.")
+                        .multilineTextAlignment(.leading)
                 }
                 .padding(.horizontal, .spacing(.xxLarge))
                 .padding(.bottom, .spacing(.medium))
