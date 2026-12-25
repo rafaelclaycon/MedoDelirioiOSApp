@@ -283,14 +283,12 @@ enum ShareClipGenerator {
         )
 
         // Layer tree must be built on main — AVVideoCompositionCoreAnimationTool aborts via XPC misuse if its layers were created off-main.
-        let videoComposition = await MainActor.run { () -> AVMutableVideoComposition in
-            buildVideoComposition(
-                videoSize: videoSize,
-                safeDuration: safeDuration,
-                compVideoTrack: compVideoTrack,
-                config: config
-            )
-        }
+        let videoComposition = await buildVideoComposition(
+            videoSize: videoSize,
+            safeDuration: safeDuration,
+            videoTrackID: compVideoTrack.trackID,
+            config: config
+        )
 
         // -- Export --
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
@@ -315,9 +313,9 @@ enum ShareClipGenerator {
     private static func buildVideoComposition(
         videoSize: CGSize,
         safeDuration: CMTime,
-        compVideoTrack: AVMutableCompositionTrack,
+        videoTrackID: CMPersistentTrackID,
         config: Configuration
-    ) -> AVMutableVideoComposition {
+    ) -> AVVideoComposition {
         let layout = ShareClipVideoLayout(
             videoSize: videoSize,
             includesTranscript: config.includesTranscript
@@ -362,21 +360,22 @@ enum ShareClipGenerator {
             parentLayer.addSublayer(layer)
         }
 
-        let videoComposition = AVMutableVideoComposition()
-        videoComposition.renderSize = videoSize
-        videoComposition.frameDuration = CMTimeMake(value: 1, timescale: 30)
-        videoComposition.animationTool = AVVideoCompositionCoreAnimationTool(
-            postProcessingAsVideoLayer: videoLayer,
-            in: parentLayer
-        )
+        let instruction = AVVideoCompositionInstruction(configuration: .init(
+            layerInstructions: [
+                AVVideoCompositionLayerInstruction(configuration: .init(trackID: videoTrackID))
+            ],
+            timeRange: CMTimeRange(start: .zero, duration: safeDuration)
+        ))
 
-        let instruction = AVMutableVideoCompositionInstruction()
-        instruction.timeRange = CMTimeRange(start: .zero, duration: safeDuration)
-        let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: compVideoTrack)
-        instruction.layerInstructions = [layerInstruction]
-        videoComposition.instructions = [instruction]
-
-        return videoComposition
+        return AVVideoComposition(configuration: .init(
+            animationTool: AVVideoCompositionCoreAnimationTool(
+                postProcessingAsVideoLayer: videoLayer,
+                in: parentLayer
+            ),
+            frameDuration: CMTime(value: 1, timescale: 30),
+            instructions: [instruction],
+            renderSize: videoSize
+        ))
     }
 
     /// Builds the trailing "time remaining" label as a plain `CALayer` whose
