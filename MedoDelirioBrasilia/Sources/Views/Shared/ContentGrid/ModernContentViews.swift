@@ -5,6 +5,7 @@
 //  Created by Rafael Schmitt on 03/06/26.
 //
 
+import Combine
 import SwiftUI
 
 private let shapeCornerRadius: CGFloat = 18

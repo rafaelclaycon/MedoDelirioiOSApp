@@ -5,6 +5,7 @@
 //  Created by Rafael Schmitt on 20/10/24.
 //
 
+import Combine
 import SwiftUI
 
 /// The year-end Retrospectiva: full-screen pages that move on by themselves, like stories.

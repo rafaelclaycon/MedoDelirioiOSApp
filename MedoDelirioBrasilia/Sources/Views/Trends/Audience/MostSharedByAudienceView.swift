@@ -5,6 +5,7 @@
 //  Created by Rafael Claycon Schmitt on 11/10/22.
 //
 
+import Combine
 import SwiftUI
 
 struct MostSharedByAudienceView: View {

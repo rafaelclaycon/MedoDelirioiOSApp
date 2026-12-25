@@ -5,6 +5,7 @@
 //  Created by Rafael Schmitt on 18/08/23.
 //
 
+import Combine
 import SwiftUI
 
 /// Displays a sheet with Content Update status and history.
