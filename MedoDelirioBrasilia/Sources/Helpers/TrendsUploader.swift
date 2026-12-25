@@ -33,7 +33,7 @@ final class TrendsUploader {
     static let delay: Duration = .seconds(5)
 
     private let delay: Duration
-    private let isEnabled: () -> Bool
+    private let isEnabled: @MainActor () -> Bool
     private let send: () async -> Void
 
     private var scheduled: Task<Void, Never>?
@@ -43,7 +43,7 @@ final class TrendsUploader {
 
     init(
         delay: Duration = TrendsUploader.delay,
-        isEnabled: @escaping () -> Bool,
+        isEnabled: @escaping @MainActor () -> Bool,
         send: @escaping () async -> Void
     ) {
         self.delay = delay
