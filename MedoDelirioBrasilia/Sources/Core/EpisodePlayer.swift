@@ -17,6 +17,7 @@ import Network
 /// can reactively update.
 ///
 /// Designed to be created once in `MainView` and shared via `.environment()`.
+@MainActor
 @Observable
 final class EpisodePlayer {
 
@@ -467,12 +468,15 @@ final class EpisodePlayer {
     private func startTimer() {
         stopTimer()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            guard let self, let player = self.audioPlayer else { return }
-            let playbackTime = player.currentTime
-            if self.isSceneActive {
-                self.currentTime = playbackTime
+            // Scheduled on the main run loop, so it always fires there.
+            MainActor.assumeIsolated {
+                guard let self, let player = self.audioPlayer else { return }
+                let playbackTime = player.currentTime
+                if self.isSceneActive {
+                    self.currentTime = playbackTime
+                }
+                self.saveProgressThrottled(currentTime: playbackTime)
             }
-            self.saveProgressThrottled(currentTime: playbackTime)
         }
     }
 
@@ -630,14 +634,17 @@ final class EpisodePlayer {
                   let type = AVAudioSession.InterruptionType(rawValue: typeValue)
             else { return }
 
+            // Delivered on the main queue, as asked above.
             switch type {
             case .began:
-                self.handleInterruptionBegan()
+                MainActor.assumeIsolated { self.handleInterruptionBegan() }
             case .ended:
                 let options = AVAudioSession.InterruptionOptions(
                     rawValue: (info[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0
                 )
-                self.handleInterruptionEnded(shouldResume: options.contains(.shouldResume))
+                MainActor.assumeIsolated {
+                    self.handleInterruptionEnded(shouldResume: options.contains(.shouldResume))
+                }
             @unknown default:
                 break
             }
@@ -655,7 +662,7 @@ final class EpisodePlayer {
                   reason == .oldDeviceUnavailable
             else { return }
 
-            self.handleOldDeviceUnavailable()
+            MainActor.assumeIsolated { self.handleOldDeviceUnavailable() }
         }
     }
 
@@ -939,17 +946,17 @@ final class EpisodePlayer {
 
     // MARK: - File Management
 
-    static func localFileURL(for episode: PodcastEpisode) -> URL {
+    nonisolated static func localFileURL(for episode: PodcastEpisode) -> URL {
         let filename = sanitizedFilename(for: episode.id)
         let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         return documentsURL.appendingPathComponent("\(InternalFolderNames.downloadedEpisodes)\(filename).mp3")
     }
 
-    static func isDownloaded(_ episode: PodcastEpisode) -> Bool {
+    nonisolated static func isDownloaded(_ episode: PodcastEpisode) -> Bool {
         FileManager.default.fileExists(atPath: localFileURL(for: episode).path)
     }
 
-    static func sanitizedFilename(for episodeId: String) -> String {
+    nonisolated static func sanitizedFilename(for episodeId: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
         return episodeId.unicodeScalars
             .map { allowed.contains($0) ? String($0) : "_" }
@@ -963,14 +970,17 @@ extension EpisodePlayer {
 
     /// Coordinates `URLSessionDownloadTask` callbacks, tracking progress and bridging
     /// the delegate pattern with async/await via `CheckedContinuation`.
-    final class DownloadCoordinator: NSObject, URLSessionDownloadDelegate {
+    ///
+    /// `@unchecked Sendable` because `lock` guards everything that changes.
+    final class DownloadCoordinator: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
 
-        private let onProgress: (Double) -> Void
+        /// Called off the main actor, on the session's delegate queue.
+        private let onProgress: @Sendable (Double) -> Void
         private let lock = NSLock()
         private var continuation: CheckedContinuation<URL, Error>?
         private var episodeId: String?
 
-        init(onProgress: @escaping (Double) -> Void) {
+        init(onProgress: @escaping @Sendable (Double) -> Void) {
             self.onProgress = onProgress
         }
 
