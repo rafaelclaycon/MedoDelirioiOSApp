@@ -194,8 +194,9 @@ struct StorageSettingsView: View {
 
                 Button("Limpar cache de imagens", role: .destructive) {
                     ImageCache.default.clearMemoryCache()
-                    ImageCache.default.clearDiskCache {
-                        updateImageCacheBytes()
+                    Task {
+                        await ImageCache.default.clearDiskCache()
+                        await updateImageCacheBytes()
                         showClearImageCacheSuccess = true
                     }
                 }
@@ -228,7 +229,7 @@ struct StorageSettingsView: View {
 
         episodesCount = StorageHelper.fileCount(in: episodes)
 
-        updateImageCacheBytes()
+        Task { await updateImageCacheBytes() }
 
         isLoading = false
     }
@@ -284,15 +285,8 @@ struct StorageSettingsView: View {
         transcriptsBytes = (try? StorageHelper.sizeOfDirectory(at: transcripts)) ?? 0
     }
 
-    private func updateImageCacheBytes() {
-        ImageCache.default.calculateDiskStorageSize { result in
-            switch result {
-            case .success(let size):
-                imageCacheBytes = UInt64(size)
-            case .failure:
-                imageCacheBytes = 0
-            }
-        }
+    private func updateImageCacheBytes() async {
+        imageCacheBytes = UInt64((try? await ImageCache.default.diskStorageSize) ?? 0)
     }
 }
 
