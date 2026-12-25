@@ -78,6 +78,13 @@ extension ShareAsVideoViewModel {
         )
         shouldCloseView = true
     }
+
+    public func onImageRenderingFailed() {
+        showOtherError(
+            errorTitle: "Falha na Geração do Vídeo",
+            errorBody: VideoMakerError.invalidImage.localizedDescription
+        )
+    }
 }
 
 // MARK: - Internal Functions

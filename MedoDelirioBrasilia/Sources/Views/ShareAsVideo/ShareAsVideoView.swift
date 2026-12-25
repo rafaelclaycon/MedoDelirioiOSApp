@@ -196,7 +196,7 @@ struct ShareAsVideoView: View {
             Task {
                 let renderer = ImageRenderer(content: view)
                 renderer.scale = viewModel.selectedSocialNetwork == 0 ? 3.0 : 4.0
-                guard let image = renderer.uiImage else { return } // TODO: Show an error?
+                guard let image = renderer.uiImage else { return viewModel.onImageRenderingFailed() }
                 await viewModel.onShareVideoSelected(image)
             }
         } label: {
@@ -227,7 +227,7 @@ struct ShareAsVideoView: View {
             Task {
                 let renderer = ImageRenderer(content: view)
                 renderer.scale = viewModel.selectedSocialNetwork == 0 ? 3.0 : 4.0
-                guard let image = renderer.uiImage else { return } // TODO: Show an error?
+                guard let image = renderer.uiImage else { return viewModel.onImageRenderingFailed() }
                 await viewModel.onSaveVideoSelected(image)
             }
         } label: {
