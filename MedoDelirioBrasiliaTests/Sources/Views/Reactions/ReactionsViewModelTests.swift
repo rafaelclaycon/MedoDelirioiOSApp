@@ -32,4 +32,25 @@ final class ReactionsViewModelTests: XCTestCase {
             XCTFail("state should be .loaded.")
         }
     }
+
+    /// Going back to `.loading` during a pull made iOS cancel it, and the screen showed an error.
+    @MainActor
+    func test_onPullToRefresh_shouldKeepReactionsOnScreenUntilTheNewOnesArrive() async throws {
+        reactionRepository = FakeReactionRepository()
+        let viewModel = ReactionsView.ViewModel(reactionRepository: reactionRepository)
+        await viewModel.onViewLoaded()
+
+        var wasLoadedMeanwhile = false
+        reactionRepository.onAllReactions = {
+            if case .loaded = viewModel.state { wasLoadedMeanwhile = true }
+        }
+        reactionRepository.reactions = [Reaction(id: "new", title: "", image: "")]
+        await viewModel.onPullToRefresh()
+
+        XCTAssertTrue(wasLoadedMeanwhile)
+        guard case .loaded(let group) = viewModel.state else {
+            return XCTFail("state should be .loaded.")
+        }
+        XCTAssertEqual(group.regular.map(\.id), ["new"])
+    }
 }

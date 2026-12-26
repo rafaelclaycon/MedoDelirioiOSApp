@@ -52,8 +52,10 @@ extension ReactionsView.ViewModel {
         await loadReactions()
     }
 
+    /// The reactions stay on screen meanwhile. Going back to `.loading` rebuilds the screen,
+    /// and iOS then cancels the refresh.
     public func onPullToRefresh() async {
-        await loadReactions()
+        await loadReactions(showsLoading: false)
     }
 
     public func onPinReactionSelected(reaction: Reaction) async {
@@ -105,8 +107,10 @@ extension ReactionsView.ViewModel {
 
 extension ReactionsView.ViewModel {
 
-    private func loadReactions() async {
-        state = .loading
+    private func loadReactions(showsLoading: Bool = true) async {
+        if showsLoading {
+            state = .loading
+        }
 
         do {
             let serverReactions = try await reactionRepository.allReactions()

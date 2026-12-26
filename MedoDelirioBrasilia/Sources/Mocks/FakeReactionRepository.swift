@@ -16,9 +16,14 @@ final class FakeReactionRepository: ReactionRepositoryProtocol {
     var didCallSavePin = false
     var didCallRemovePin = false
 
+    var reactions: [Reaction] = []
+    /// Runs when all reactions are asked for, before answering.
+    var onAllReactions: () -> Void = {}
+
     func allReactions() async throws -> [Reaction] {
         didCallAllReactions = true
-        return []
+        onAllReactions()
+        return reactions
     }
 
     func reaction(_ reactionId: String) async throws -> Reaction {

@@ -120,9 +120,11 @@ struct ReactionsView: View {
                 .animation(.easeInOut(duration: 0.3), value: phase)
             }
             .scrollDisabled(!isLoaded)
-            .refreshable {
-                await viewModel.onPullToRefresh()
-            }
+        }
+        // Outside the GeometryReader: the refresh spinner changes the height, and iOS cancels
+        // the refresh if that rebuilds the view it's attached to.
+        .refreshableOnceSettled {
+            await viewModel.onPullToRefresh()
         }
         .navigationTitle("Reações")
         .toolbar {
