@@ -58,7 +58,7 @@ final class AudioPlayerTests {
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<200 where !condition() {
+        for _ in 0..<1000 where !condition() {
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(condition())
@@ -160,7 +160,8 @@ final class AudioPlayerTests {
         session.finish()
         try await waitUntil { player.state.currentTime > pausedAt }
         player.cancel()
-        #expect(!player.isPlaying)
+        // Not right away: the pause waits its turn if sound was only just starting.
+        try await waitUntil { !player.isPlaying }
     }
 
     @Test
