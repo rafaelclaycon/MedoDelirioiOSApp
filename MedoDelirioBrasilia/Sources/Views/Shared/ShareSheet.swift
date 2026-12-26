@@ -129,13 +129,23 @@ private struct ShareSheetAnchor<Item>: UIViewRepresentable {
         let binding = $item
         let onComplete = onComplete
         let sourceRect = sourceRect ?? { $0 }
-        let controller = UIActivityViewController(activityItems: activityItems(item), applicationActivities: nil)
+        let saveToAlbum = SaveToAlbumActivity()
+        let controller = UIActivityViewController(
+            activityItems: activityItems(item),
+            applicationActivities: [saveToAlbum]
+        )
+        // Replaced by `saveToAlbum`, and reported below as if it were this one.
+        controller.excludedActivityTypes = [.saveToCameraRoll]
         controller.popoverPresentationController?.sourceView = anchor
         controller.popoverPresentationController?.sourceRect = sourceRect(anchor.bounds)
-        controller.completionWithItemsHandler = { [weak coordinator] activityType, completed, _, _ in
+        controller.completionWithItemsHandler = { [weak coordinator, weak anchor] activityType, completed, _, _ in
             coordinator?.presented = nil
             binding.wrappedValue = nil
-            onComplete?(item, activityType, completed)
+            let savedToAlbum = activityType == SaveToAlbumActivity.type
+            onComplete?(item, savedToAlbum ? .saveToCameraRoll : activityType, completed)
+            if savedToAlbum, let error = saveToAlbum.error {
+                anchor?.topMostViewController?.presentSaveError(error)
+            }
         }
         coordinator.presented = controller
 
@@ -151,6 +161,19 @@ private struct ShareSheetAnchor<Item>: UIViewRepresentable {
             controller.popoverPresentationController?.sourceRect = sourceRect(anchor.bounds)
             presenter.present(controller, animated: true)
         }
+    }
+}
+
+private extension UIViewController {
+
+    func presentSaveError(_ error: Error) {
+        let alert = UIAlertController(
+            title: "Não Foi Possível Salvar",
+            message: error.localizedDescription,
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
     }
 }
 

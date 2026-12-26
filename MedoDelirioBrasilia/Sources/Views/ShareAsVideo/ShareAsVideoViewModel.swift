@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import PhotosUI
 
 /// On the main actor because the view can miss a change made on another thread while it
 /// updates, which left the loading view off screen for the whole video generation.
@@ -120,26 +119,12 @@ extension ShareAsVideoViewModel {
     private func saveVideoToPhotos(withImage image: UIImage) async -> String? {
         isShowingProcessingView = true
 
-        // Create video album
-//        let photos = PHPhotoLibrary.authorizationStatus()
-//        if photos == .notDetermined {
-//            PHPhotoLibrary.requestAuthorization({status in
-//                if status == .authorized {
-//                    CustomPhotoAlbum.sharedInstance.requestAuthorizationHandler(status: .authorized)
-//                } else {
-//                    print(status)
-//                }
-//            })
-//        } else {
-//            CustomPhotoAlbum.sharedInstance.requestAuthorizationHandler(status: .authorized)
-//        }
-
         guard
             let videoPath = await generateVideo(withImage: image)
         else { return nil }
 
         do {
-            try await CustomPhotoAlbum.shared.save(video: URL(fileURLWithPath: videoPath))
+            try await CustomPhotoAlbum.shared.save(.video(URL(fileURLWithPath: videoPath)))
 
             isShowingProcessingView = false
             Logger.shared.logShared(

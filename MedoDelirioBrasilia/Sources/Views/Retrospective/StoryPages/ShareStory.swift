@@ -22,6 +22,7 @@ struct ShareStory: View {
 
     @State private var showContent = false
     @State private var shareableImage: UIImage?
+    @State private var shareItem: ImageShareItemSource?
     @State private var imageGenerationFailed = false
 
     var body: some View {
@@ -56,11 +57,10 @@ struct ShareStory: View {
             .scaleEffect(showContent ? 1 : 0.92)
 
             if let shareableImage {
-                let image = Image(uiImage: shareableImage)
-                ShareLink(
-                    item: image,
-                    preview: SharePreview("Minha Retrospectiva \(String(year))", image: image)
-                ) {
+                Button {
+                    onShareTapped?()
+                    shareItem = ImageShareItemSource(image: shareableImage, title: "Minha Retrospectiva \(String(year))")
+                } label: {
                     Label("Compartilhar", systemImage: "square.and.arrow.up")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(RetroPalette.deepRed)
@@ -68,9 +68,7 @@ struct ShareStory: View {
                         .padding(.vertical, 16)
                         .background(Capsule().fill(.white))
                 }
-                .simultaneousGesture(TapGesture().onEnded { _ in
-                    onShareTapped?()
-                })
+                .shareSheet(item: $shareItem, activityItems: { [$0] })
             }
 
             Spacer(minLength: 60)

@@ -544,7 +544,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Medo e Delírio";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Medo e Delírio requer acesso a sua biblioteca de fotos para salvar imagens e vídeos.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para salvar nas suas fotos os vídeos e imagens que você cria no app.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Para guardar em um álbum Medo e Delírio os vídeos e imagens que você cria no app. Suas outras fotos não são usadas.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -590,7 +591,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Medo e Delírio";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Medo e Delírio requer acesso a sua biblioteca de fotos para salvar imagens e vídeos.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para salvar nas suas fotos os vídeos e imagens que você cria no app.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Para guardar em um álbum Medo e Delírio os vídeos e imagens que você cria no app. Suas outras fotos não são usadas.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
