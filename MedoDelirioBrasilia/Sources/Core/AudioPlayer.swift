@@ -13,7 +13,7 @@ import Foundation
 /// This class supports toggling playback, tracking playback progress, and notifying about state changes.
 /// It is designed to be used as a singleton with the `shared` property.
 ///
-/// - Note: This class requires an active audio session with the `AVAudioSession.Category.playback` category.
+/// - Note: Sound starts in the background. Until it does, the player already counts as playing.
 final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
 
     enum Activity {
@@ -31,22 +31,20 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     private var audioPlayer: AVAudioPlayer
     private var timer: Timer?
     private var update: (State?) -> Void
+    private let activateSession: () async throws -> Void
+    /// Set from the moment playing is asked for until sound starts.
+    private var startTask: Task<Void, Never>?
 
     static var shared: AudioPlayer?
 
     init?(
         url: URL,
+        activateSession: @escaping () async throws -> Void = { try await AudioSession.activate() },
         update: @escaping (State?) -> Void
     ) {
-        do {
-            try AVAudioSession.sharedInstance().setCategory(AVAudioSession.Category.playback)
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            return nil
-        }
-
         if let player = try? AVAudioPlayer(contentsOf: url) {
             audioPlayer = player
+            self.activateSession = activateSession
             self.update = update
         } else {
             return nil
@@ -58,21 +56,43 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     func togglePlay() {
-        if audioPlayer.isPlaying {
-            audioPlayer.pause()
-            timer?.invalidate()
-            timer = nil
-            notify()
+        if isPlaying {
+            stop()
         } else {
-            audioPlayer.play()
-            if let t = timer {
-                t.invalidate()
+            start()
+        }
+    }
+
+    private func start() {
+        startTask = Task { @MainActor [weak self, activateSession, audioPlayer] in
+            let isSessionActive = (try? await activateSession()) != nil
+            guard !Task.isCancelled else { return }
+            if isSessionActive {
+                await AudioSession.play(audioPlayer)
             }
+            guard let self, !Task.isCancelled else { return }
+            startTask = nil
+
+            guard isSessionActive else {
+                notify()
+                return
+            }
+
+            timer?.invalidate()
             timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
                 guard let s = self else { return }
                 s.notify()
             }
         }
+    }
+
+    /// Returns whether there was a start to call off.
+    private func cancelStart() -> Bool {
+        guard let startTask else { return false }
+        startTask.cancel()
+        self.startTask = nil
+        AudioSession.pause(audioPlayer)
+        return true
     }
 
     var state: AudioPlayer.State {
@@ -89,6 +109,13 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     func audioPlayerDidFinishPlaying(_: AVAudioPlayer, successfully flag: Bool) {
+        // Not promised to be on the main thread, now that playing starts away from it.
+        DispatchQueue.main.async { [weak self] in
+            self?.playbackDidFinish(successfully: flag)
+        }
+    }
+
+    private func playbackDidFinish(successfully flag: Bool) {
         timer?.invalidate()
         timer = nil
         if flag {
@@ -103,18 +130,20 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     var activity: Activity {
-        audioPlayer.isPlaying ? .playing : isPaused ? .paused : .stopped
+        isPlaying ? .playing : isPaused ? .paused : .stopped
     }
     
     var isPlaying: Bool {
-        audioPlayer.isPlaying
+        startTask != nil || audioPlayer.isPlaying
     }
 
     var isPaused: Bool {
-        !audioPlayer.isPlaying && audioPlayer.currentTime > 0
+        !isPlaying && audioPlayer.currentTime > 0
     }
     
     func stop() {
+        // Barely anything was heard, and saying it stopped would make a playlist move on.
+        guard !cancelStart() else { return }
         audioPlayer.pause()
         timer?.invalidate()
         timer = nil
@@ -122,12 +151,16 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     func cancel() {
-        audioPlayer.stop()
         timer?.invalidate()
+        guard !cancelStart() else { return }
+        audioPlayer.stop()
     }
     
     func prepareToPlay() {
-        audioPlayer.prepareToPlay()
+        Task { @MainActor [activateSession, audioPlayer] in
+            guard (try? await activateSession()) != nil else { return }
+            await AudioSession.prepareToPlay(audioPlayer)
+        }
     }
 
     deinit {

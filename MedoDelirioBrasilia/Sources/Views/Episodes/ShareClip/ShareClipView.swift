@@ -673,9 +673,8 @@ struct ShareClipView: View {
             previewCurrentTime = activeClipStart
         }
         previewPlayer.currentTime = previewCurrentTime
-        previewPlayer.play()
         isPreviewPlaying = true
-        startPlayheadUpdates()
+        startPreview(previewPlayer)
     }
 
     private func resetPreviewToActiveStart() {
@@ -686,21 +685,24 @@ struct ShareClipView: View {
     private func pausePreview() {
         if let p = previewPlayer {
             previewCurrentTime = p.currentTime
+            AudioSession.pause(p)
         }
-        previewPlayer?.pause()
         isPreviewPlaying = false
         previewTask?.cancel()
         previewTask = nil
     }
 
-    private func startPlayheadUpdates() {
+    /// Plays, then moves the playhead along until the clip ends.
+    private func startPreview(_ previewPlayer: AVAudioPlayer) {
         previewTask?.cancel()
         previewTask = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            await AudioSession.play(previewPlayer)
             while !Task.isCancelled {
-                guard let p = previewPlayer, p.isPlaying else { break }
-                previewCurrentTime = p.currentTime
-                if p.currentTime >= activeClipEnd {
-                    previewPlayer?.pause()
+                guard previewPlayer.isPlaying else { break }
+                previewCurrentTime = previewPlayer.currentTime
+                if previewPlayer.currentTime >= activeClipEnd {
+                    previewPlayer.pause()
                     isPreviewPlaying = false
                     previewCurrentTime = activeClipStart
                     break
@@ -757,8 +759,11 @@ struct ShareClipView: View {
         }
 
         previewCurrentTime = activeClipStart
-        previewPlayer = try? AVAudioPlayer(contentsOf: fileURL)
-        previewPlayer?.prepareToPlay()
+        try? await AudioSession.activate()
+        if let audioPlayer = try? AVAudioPlayer(contentsOf: fileURL) {
+            await AudioSession.prepareToPlay(audioPlayer)
+            previewPlayer = audioPlayer
+        }
 
         guard !Self.isWaveformSelectionBlocked else { return }
 

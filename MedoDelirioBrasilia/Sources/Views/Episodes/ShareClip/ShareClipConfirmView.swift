@@ -228,8 +228,11 @@ struct ShareClipConfirmView: View {
            let image = UIImage(data: data) {
             artwork = image
         }
-        audioPlayer = try? AVAudioPlayer(contentsOf: config.audioFileURL)
-        audioPlayer?.prepareToPlay()
+        try? await AudioSession.activate()
+        if let player = try? AVAudioPlayer(contentsOf: config.audioFileURL) {
+            await AudioSession.prepareToPlay(player)
+            audioPlayer = player
+        }
     }
 
     // MARK: - Playback
@@ -240,14 +243,15 @@ struct ShareClipConfirmView: View {
             currentTime = config.clipStart
         }
         player.currentTime = currentTime
-        player.play()
         isPlaying = true
-        startTracking()
+        startPlaying(player)
     }
 
     private func pause() {
-        if let p = audioPlayer { currentTime = p.currentTime }
-        audioPlayer?.pause()
+        if let p = audioPlayer {
+            currentTime = p.currentTime
+            AudioSession.pause(p)
+        }
         isPlaying = false
         playbackTask?.cancel()
         playbackTask = nil
@@ -258,14 +262,17 @@ struct ShareClipConfirmView: View {
         audioPlayer?.currentTime = currentTime
     }
 
-    private func startTracking() {
+    /// Plays, then moves the playhead along until the clip ends.
+    private func startPlaying(_ player: AVAudioPlayer) {
         playbackTask?.cancel()
         playbackTask = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            await AudioSession.play(player)
             while !Task.isCancelled {
-                guard let p = audioPlayer, p.isPlaying else { break }
-                currentTime = p.currentTime
-                if p.currentTime >= config.clipEnd {
-                    audioPlayer?.pause()
+                guard player.isPlaying else { break }
+                currentTime = player.currentTime
+                if player.currentTime >= config.clipEnd {
+                    player.pause()
                     isPlaying = false
                     currentTime = config.clipStart
                     break

@@ -29,6 +29,7 @@ final class GameMusicPlayer {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private var startTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -54,17 +55,15 @@ final class GameMusicPlayer {
             .first(where: { $0.1.duration > Self.minimumDuration })
         else { return }
 
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.playback)
-            try AVAudioSession.sharedInstance().setActive(true)
+        startTask = Task {
+            // No audio session, no music; the game plays on without it.
+            guard (try? await AudioSession.activate()) != nil, !Task.isCancelled else { return }
             player.numberOfLoops = -1
             player.volume = isMuted ? 0 : Self.volume
-            player.play()
             self.player = player
+            await AudioSession.play(player)
+            guard !Task.isCancelled else { return }
             songTitle = song.title
-        } catch {
-            // No audio session, no music; the game plays on without it.
-            self.player = nil
         }
     }
 
@@ -75,7 +74,11 @@ final class GameMusicPlayer {
     }
 
     func stop() {
-        player?.stop()
+        startTask?.cancel()
+        startTask = nil
+        if let player {
+            AudioSession.pause(player)
+        }
         player = nil
         songTitle = nil
     }

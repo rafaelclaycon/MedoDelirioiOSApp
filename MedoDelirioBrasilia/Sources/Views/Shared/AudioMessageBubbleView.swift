@@ -21,6 +21,7 @@ struct AudioMessageBubbleView: View {
     @State private var scrubProgress: Double = 0
     @State private var duration: TimeInterval = 0
     @State private var timer: Timer?
+    @State private var startTask: Task<Void, Never>?
 
     private var bubbleColor: Color {
         colorScheme == .dark
@@ -215,7 +216,6 @@ struct AudioMessageBubbleView: View {
         configureAudioSession()
 
         guard let audioPlayer = try? AVAudioPlayer(contentsOf: audioURL) else { return }
-        audioPlayer.prepareToPlay()
         player = audioPlayer
         duration = audioPlayer.duration
     }
@@ -240,7 +240,9 @@ struct AudioMessageBubbleView: View {
         guard let player else { return }
 
         if isPlaying {
-            player.pause()
+            startTask?.cancel()
+            startTask = nil
+            AudioSession.pause(player)
             timer?.invalidate()
             timer = nil
             isPlaying = false
@@ -251,58 +253,46 @@ struct AudioMessageBubbleView: View {
                 scrubProgress = 0
             }
 
-            activateAudioSession()
-            player.play()
             isPlaying = true
+            startTask = Task {
+                // .mixWithOthers = don't interrupt Music/Spotify/podcasts
+                try? await AudioSession.activate(options: [.mixWithOthers])
+                guard !Task.isCancelled else { return }
+                await AudioSession.play(player)
+                guard !Task.isCancelled else { return }
+                startTimer()
+            }
+        }
+    }
 
-            timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
-                guard let p = self.player else { return }
-                guard !self.isScrubbing else { return }
+    private func startTimer() {
+        timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
+            guard let p = self.player else { return }
+            guard !self.isScrubbing else { return }
 
-                if p.isPlaying {
-                    self.progress = p.currentTime / p.duration
-                } else {
-                    self.progress = 1.0
-                    self.scrubProgress = 1.0
-                    self.isPlaying = false
-                    self.timer?.invalidate()
-                    self.timer = nil
-                }
+            if p.isPlaying {
+                self.progress = p.currentTime / p.duration
+            } else {
+                self.progress = 1.0
+                self.scrubProgress = 1.0
+                self.isPlaying = false
+                self.timer?.invalidate()
+                self.timer = nil
             }
         }
     }
 
     private func cleanup() {
+        startTask?.cancel()
+        startTask = nil
         timer?.invalidate()
         timer = nil
-        player?.stop()
+        if let player {
+            AudioSession.pause(player)
+        }
         player = nil
         isPlaying = false
-        deactivateAudioSession()
-    }
-
-    private func activateAudioSession() {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            // .playback = audible even with silent switch on
-            // .mixWithOthers = don't interrupt Music/Spotify/podcasts
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try session.setActive(true)
-        } catch {
-            print("Audio session activation failed: \(error)")
-        }
-    }
-
-    private func deactivateAudioSession() {
-        do {
-            // .notifyOthersOnDeactivation tells Music/Spotify "you can resume now"
-            try AVAudioSession.sharedInstance().setActive(
-                false,
-                options: [.notifyOthersOnDeactivation]
-            )
-        } catch {
-            // Safe to ignore — happens if session was never active
-        }
+        AudioSession.deactivate()
     }
 }
 

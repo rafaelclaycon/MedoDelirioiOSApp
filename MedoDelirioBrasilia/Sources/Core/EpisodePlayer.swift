@@ -88,6 +88,8 @@ final class EpisodePlayer {
 
     @ObservationIgnored private var audioPlayer: AVAudioPlayer?
     @ObservationIgnored private var playbackDelegate: PlaybackDelegate?
+    /// Set from the moment resuming is asked for until sound starts.
+    @ObservationIgnored private var resumeTask: Task<Void, Never>?
     @ObservationIgnored private var timer: Timer?
     /// Separate from `timer`, which is stopped when the app backgrounds.
     @ObservationIgnored private var chapterTimer: Timer?
@@ -146,11 +148,13 @@ final class EpisodePlayer {
 
         if FileManager.default.fileExists(atPath: fileURL.path) {
             preparingEpisodeId = nil
-            startPlayback(episode: episode, fileURL: fileURL)
+            await startPlayback(episode: episode, fileURL: fileURL, generation: generation)
             return
         }
 
-        if await shouldWarnCellularDownload(for: episode) {
+        let shouldWarn = await shouldWarnCellularDownload(for: episode)
+        guard playGeneration == generation else { return }
+        if shouldWarn {
             preparingEpisodeId = nil
             return
         }
@@ -162,22 +166,50 @@ final class EpisodePlayer {
     @MainActor
     func togglePlayPause() {
         guard let player = audioPlayer else { return }
-        if player.isPlaying {
+        if isPlayingOrResuming {
             recordCurrentSession(didComplete: false)
-            player.pause()
+            pausePlayer()
             isPlaying = false
             stopTimer()
             saveProgress()
+            updateNowPlayingInfo()
         } else {
-            beginSession()
-            player.play()
-            player.rate = playbackSpeed
-            isPlaying = true
-            if isSceneActive {
-                startTimer()
-            }
+            resume(player)
+        }
+    }
+
+    private var isPlayingOrResuming: Bool {
+        resumeTask != nil || audioPlayer?.isPlaying == true
+    }
+
+    @MainActor
+    private func resume(_ player: AVAudioPlayer) {
+        beginSession()
+        isPlaying = true
+        if isSceneActive {
+            startTimer()
         }
         updateNowPlayingInfo()
+
+        resumeTask = Task {
+            guard !Task.isCancelled else { return }
+            await AudioSession.play(player)
+            guard !Task.isCancelled else { return }
+            resumeTask = nil
+            player.rate = playbackSpeed
+        }
+    }
+
+    @MainActor
+    private func pausePlayer() {
+        guard let audioPlayer else { return }
+        if let resumeTask {
+            resumeTask.cancel()
+            self.resumeTask = nil
+            AudioSession.pause(audioPlayer)
+        } else {
+            audioPlayer.pause()
+        }
     }
 
     /// Stops playback and clears the current episode.
@@ -328,7 +360,7 @@ final class EpisodePlayer {
         do {
             let downloadedURL = try await downloadEpisode(episode)
             guard playGeneration == generation else { return }
-            startPlayback(episode: episode, fileURL: downloadedURL)
+            await startPlayback(episode: episode, fileURL: downloadedURL, generation: generation)
         } catch is CancellationError {
             guard playGeneration == generation else { return }
             preparingEpisodeId = nil
@@ -367,18 +399,21 @@ final class EpisodePlayer {
     // MARK: - Playback
 
     @MainActor
-    private func startPlayback(episode: PodcastEpisode, fileURL: URL) {
+    private func startPlayback(episode: PodcastEpisode, fileURL: URL, generation: Int) async {
         preparingEpisodeId = nil
         downloadProgress = [:]
         downloadingEpisodeId = nil
 
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback)
-            try AVAudioSession.sharedInstance().setActive(true)
+            try await AudioSession.activate()
         } catch {
+            guard playGeneration == generation else { return }
             playerError = "Não foi possível iniciar a reprodução."
             return
         }
+
+        // Stopped, or another episode was picked, while the audio session got ready.
+        guard playGeneration == generation else { return }
 
         guard let player = try? AVAudioPlayer(contentsOf: fileURL) else {
             playerError = "Não foi possível iniciar a reprodução."
@@ -391,23 +426,31 @@ final class EpisodePlayer {
             }
         }
 
-        audioPlayer = player
-        playbackDelegate = delegate
         player.delegate = delegate
         player.enableRate = true
+
+        var startTime: TimeInterval?
+        if let saved = progressStore?.progress(for: episode.id),
+           saved.currentTime > 0, saved.currentTime < player.duration {
+            startTime = saved.currentTime
+            player.currentTime = saved.currentTime
+        }
+
+        await AudioSession.play(player)
+        guard playGeneration == generation else {
+            AudioSession.pause(player)
+            return
+        }
+
+        audioPlayer = player
+        playbackDelegate = delegate
         currentEpisode = episode
         duration = player.duration
         loadChapters(for: episode)
-
-        if let saved = progressStore?.progress(for: episode.id),
-           saved.currentTime > 0, saved.currentTime < player.duration {
-            player.currentTime = saved.currentTime
-            if isSceneActive {
-                currentTime = saved.currentTime
-            }
+        if let startTime, isSceneActive {
+            currentTime = startTime
         }
 
-        player.play()
         player.rate = playbackSpeed
         isPlaying = true
         beginSession()
@@ -488,6 +531,8 @@ final class EpisodePlayer {
 
     @MainActor
     private func stopInternal() {
+        // Calls off an episode that is still on its way to playing.
+        playGeneration += 1
         activeDownloadTask?.cancel()
         activeDownloadTask = nil
         downloadCoordinator.cancelContinuation()
@@ -498,7 +543,11 @@ final class EpisodePlayer {
         recordCurrentSession(didComplete: false)
         saveProgress()
 
-        audioPlayer?.stop()
+        if resumeTask != nil {
+            pausePlayer()
+        } else {
+            audioPlayer?.stop()
+        }
         audioPlayer = nil
         playbackDelegate = nil
         isPlaying = false
@@ -671,6 +720,9 @@ final class EpisodePlayer {
         guard audioPlayer != nil, isPlaying else { return }
         wasPlayingBeforeInterruption = true
         recordCurrentSession(didComplete: false)
+        if resumeTask != nil {
+            pausePlayer()
+        }
         isPlaying = false
         stopTimer()
         saveProgress()
@@ -684,21 +736,14 @@ final class EpisodePlayer {
             return
         }
         wasPlayingBeforeInterruption = false
-        beginSession()
-        player.play()
-        player.rate = playbackSpeed
-        isPlaying = true
-        if isSceneActive {
-            startTimer()
-        }
-        updateNowPlayingInfo()
+        resume(player)
     }
 
     @MainActor
     private func handleOldDeviceUnavailable() {
         guard audioPlayer != nil, isPlaying else { return }
         recordCurrentSession(didComplete: false)
-        audioPlayer?.pause()
+        pausePlayer()
         isPlaying = false
         stopTimer()
         saveProgress()
@@ -752,7 +797,7 @@ final class EpisodePlayer {
     /// Pauses if it's playing, and does nothing otherwise.
     @MainActor
     func pause() {
-        guard audioPlayer?.isPlaying == true else { return }
+        guard isPlayingOrResuming else { return }
         togglePlayPause()
     }
 
