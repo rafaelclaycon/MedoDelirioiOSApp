@@ -10,7 +10,9 @@ import SwiftUI
 
 extension MostSharedByAudienceView {
 
-    @Observable class ViewModel {
+    @MainActor
+    @Observable
+    class ViewModel {
 
         var soundsState: LoadingState<[TopChartItem]> = .loading
         var soundsTimeInterval: TrendsTimeInterval = TrendsService.defaultSoundsTimeInterval
@@ -78,12 +80,10 @@ extension MostSharedByAudienceView.ViewModel {
         }
 
         guard await APIClient.shared.serverIsAvailable() else {
-            await MainActor.run {
-                self.soundsState = .error("")
-                self.songsState = .error("")
-                self.episodesState = .error("")
-                self.showServerUnavailableAlert()
-            }
+            soundsState = .error("")
+            songsState = .error("")
+            episodesState = .error("")
+            showServerUnavailableAlert()
             return
         }
 

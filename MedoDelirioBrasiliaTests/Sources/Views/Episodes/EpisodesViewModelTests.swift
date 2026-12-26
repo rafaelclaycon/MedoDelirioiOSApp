@@ -9,6 +9,7 @@ import Testing
 import Foundation
 @testable import MedoDelirio
 
+@MainActor
 struct EpisodesViewModelTests {
 
     // MARK: - Helpers
@@ -36,6 +37,44 @@ struct EpisodesViewModelTests {
             database: database,
             analyticsService: analytics
         )
+    }
+
+    // MARK: - Threads
+
+    /// Records which thread each episode read happens on.
+    private final class ThreadSpyDatabase: FakeLocalDatabase {
+        private(set) var readsOnMainThread: [Bool] = []
+
+        override func allPodcastEpisodes() throws -> [PodcastEpisode] {
+            readsOnMainThread.append(Thread.isMainThread)
+            return try super.allPodcastEpisodes()
+        }
+    }
+
+    @Test
+    func onViewLoaded_shouldReadEpisodesAwayFromTheMainThread() async {
+        let database = ThreadSpyDatabase()
+
+        await makeSUT(database: database).onViewLoaded()
+
+        #expect(database.readsOnMainThread == [false, false])
+    }
+
+    /// SwiftUI can miss changes made on another thread and leave the screen as it was.
+    @Test
+    func onViewLoaded_shouldChangeStateOnTheMainThread() async {
+        let sut = makeSUT()
+
+        let changedOnMainThread = await withCheckedContinuation { continuation in
+            withObservationTracking {
+                _ = sut.state
+            } onChange: {
+                continuation.resume(returning: Thread.isMainThread)
+            }
+            Task { await sut.onViewLoaded() }
+        }
+
+        #expect(changedOnMainThread)
     }
 
     // MARK: - onViewLoaded (success)

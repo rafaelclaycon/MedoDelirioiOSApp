@@ -9,7 +9,9 @@ import SwiftUI
 
 extension AuthorsGrid {
 
-    @Observable final class ViewModel {
+    @MainActor
+    @Observable
+    final class ViewModel {
 
         var state: LoadingState<[Author]> = .loading
 

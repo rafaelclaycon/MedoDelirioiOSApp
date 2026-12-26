@@ -9,7 +9,9 @@ import SwiftUI
 
 extension ReactionsView {
 
-    @Observable class ViewModel {
+    @MainActor
+    @Observable
+    class ViewModel {
 
         var state: LoadingState<ReactionGroup> = .loading
         var showHowReactionsWorkSheet: Bool = false

@@ -9,6 +9,7 @@ import Testing
 import SwiftUI
 @testable import MedoDelirio
 
+@MainActor
 struct AuthorDetailViewModelTests {
 
     // MARK: - Helpers

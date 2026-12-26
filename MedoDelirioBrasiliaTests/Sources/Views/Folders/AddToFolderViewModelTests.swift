@@ -8,6 +8,7 @@
 import Testing
 @testable import MedoDelirio
 
+@MainActor
 struct AddToFolderViewModelTests {
 
     @Test("When folder selected and sound not in folder, should add")

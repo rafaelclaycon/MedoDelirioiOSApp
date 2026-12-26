@@ -12,7 +12,9 @@ private let logger = os.Logger(subsystem: "com.rafaelschmitt.MedoDelirioBrasilia
 
 extension EpisodesView {
 
-    @Observable class ViewModel {
+    @MainActor
+    @Observable
+    class ViewModel {
 
         var state: LoadingState<[PodcastEpisode]> = .loading
         var toast: Toast?
@@ -57,7 +59,7 @@ extension EpisodesView.ViewModel {
 extension EpisodesView.ViewModel {
 
     private func loadEpisodes() async {
-        let cached = (try? database.allPodcastEpisodes()) ?? []
+        let cached = await Self.savedEpisodes(in: database) ?? []
 
         if cached.isEmpty {
             state = .loading
@@ -68,10 +70,16 @@ extension EpisodesView.ViewModel {
         await syncFromNetwork()
     }
 
+    /// Reads every episode, so it stays off the main thread.
+    @concurrent
+    private static func savedEpisodes(in database: LocalDatabaseProtocol) async -> [PodcastEpisode]? {
+        try? database.allPodcastEpisodes()
+    }
+
     private func syncFromNetwork() async {
         do {
             try await episodesService.syncEpisodes(database: database)
-            if let refreshed = try? database.allPodcastEpisodes() {
+            if let refreshed = await Self.savedEpisodes(in: database) {
                 state = .loaded(refreshed)
             }
         } catch {
