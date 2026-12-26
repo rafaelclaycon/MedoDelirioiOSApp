@@ -64,6 +64,39 @@ final class VideoMakerTests: XCTestCase {
         try await assertHasPictureAndSound(videoPath)
     }
 
+    /// Longer than what gets encoded, so the picture has to be repeated to reach the end.
+    func testCreateVideo_whenSoundIsLong_shouldShowPictureUntilTheEnd() async throws {
+        let audioURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("long-sound-\(UUID().uuidString).caf")
+        defer { try? FileManager.default.removeItem(at: audioURL) }
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
+        let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 23 * 44_100)!
+        silence.frameLength = silence.frameCapacity
+        try AVAudioFile(forWriting: audioURL, settings: format.settings).write(from: silence)
+
+        let videoPath = try await VideoMaker.createVideo(
+            fromImage: testImage!,
+            withDuration: 23.5,
+            andName: "long-sound-\(UUID().uuidString)",
+            contentUrl: audioURL,
+            exportType: .twitter
+        )
+        defer { try? FileManager.default.removeItem(atPath: videoPath) }
+
+        try await assertHasPictureAndSound(videoPath)
+        let asset = AVURLAsset(url: URL(fileURLWithPath: videoPath))
+        let videoTrack = try await asset.loadTracks(withMediaType: .video)[0]
+        let pictureDuration = try await videoTrack.load(.timeRange).duration.seconds
+        let frameRate = try await videoTrack.load(.nominalFrameRate)
+        XCTAssertEqual(pictureDuration, 23.5, accuracy: 0.05)
+        XCTAssertEqual(frameRate, 30, accuracy: 0.1)
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        _ = try await generator.image(at: CMTime(seconds: 23.4, preferredTimescale: 600))
+    }
+
     /// The folder in the title doesn't exist, so only the last step, the export, can fail.
     func testCreateVideo_whenExportFails_shouldThrow() async throws {
         let sound = FakeServerSound(
@@ -87,6 +120,7 @@ final class VideoMakerTests: XCTestCase {
             let url = try await VideoMaker.merge(
                 audio: FakeServerSound(id: "", title: "").fileURL(),
                 and: unreadableVideo,
+                duration: CMTime(value: 5, timescale: 1),
                 videoName: "unreadable-\(UUID().uuidString)"
             )
             XCTFail("Should have thrown, but returned \(url)")

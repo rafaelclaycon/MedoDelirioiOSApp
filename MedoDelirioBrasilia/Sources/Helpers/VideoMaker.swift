@@ -13,6 +13,16 @@ class VideoMaker {
     /// than `minimumDuration`.
     static let endTail: CGFloat = 0.5
 
+    private static let framesPerSecond: Int32 = 30
+
+    /// How much of the still picture gets encoded, in seconds. Longer videos repeat the end
+    /// of it, because encoding every frame made long sounds take too long.
+    private static let encodedSeconds = 10
+
+    /// Where the repeated part starts, in seconds. By then the encoder has reached its best
+    /// quality; repeating from zero would make the picture dip every time it starts over.
+    private static let repeatStart = 5
+
     static func createVideo(
         from content: any MedoContentProtocol,
         with sourceImage: UIImage,
@@ -46,12 +56,14 @@ class VideoMaker {
     }
     
     /// Puts the sound over the silent video and exports the result to the app's Documents folder.
+    /// The end of the silent video is repeated until it fills `duration`.
     ///
     /// Throws when either file can't be read or the export fails, so a returned URL always
     /// points to a finished video.
     static func merge(
         audio audioUrl: URL,
         and videoUrl: URL,
+        duration: CMTime,
         videoName: String
     ) async throws -> URL {
         let videoAsset = AVURLAsset(url: videoUrl)
@@ -67,12 +79,23 @@ class VideoMaker {
             throw VideoMakerError.failedToMergeSoundAndVideo
         }
 
-        let videoDuration = try await sourceVideoTrack.load(.timeRange).duration
-        try videoTrack.insertTimeRange(
-            CMTimeRange(start: .zero, duration: videoDuration),
-            of: sourceVideoTrack,
-            at: .zero
-        )
+        let encodedDuration = try await sourceVideoTrack.load(.timeRange).duration
+        guard encodedDuration > .zero else {
+            throw VideoMakerError.failedToMergeSoundAndVideo
+        }
+        let repeatStart = CMTime(value: Int64(repeatStart), timescale: 1)
+        var sourceStart = CMTime.zero
+        var position = CMTime.zero
+        while position < duration {
+            let length = CMTimeMinimum(encodedDuration - sourceStart, duration - position)
+            try videoTrack.insertTimeRange(
+                CMTimeRange(start: sourceStart, duration: length),
+                of: sourceVideoTrack,
+                at: position
+            )
+            position = position + length
+            sourceStart = encodedDuration > repeatStart ? repeatStart : .zero
+        }
 
         // Play the sound exactly once at the start, then hold on the frozen
         // frame in silence for the rest of the (padded) video. We never loop
@@ -80,7 +103,7 @@ class VideoMaker {
         // padding the video is meant to avoid.
         let audioDuration = CMTimeMinimum(
             try await sourceAudioTrack.load(.timeRange).duration,
-            videoDuration
+            duration
         )
         try audioTrack.insertTimeRange(
             CMTimeRange(start: .zero, duration: audioDuration),
@@ -159,7 +182,18 @@ class VideoMaker {
             videoHeight = 1920
         }
         
-        let assetWriterSettings = [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: videoWidth, AVVideoHeightKey: videoHeight] as [String: Any]
+        let assetWriterSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: videoWidth,
+            AVVideoHeightKey: videoHeight,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: 700_000,
+                // Frames stored in display order, so the video can be cut and repeated cleanly.
+                AVVideoAllowFrameReorderingKey: false,
+                // The repeated part has to start on a frame stored in full.
+                AVVideoMaxKeyFrameIntervalDurationKey: repeatStart
+            ]
+        ]
         let assetWriterInput = AVAssetWriterInput(mediaType: .video, outputSettings: assetWriterSettings)
         let assetWriterAdaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: assetWriterInput, sourcePixelBufferAttributes: nil)
         
@@ -168,23 +202,23 @@ class VideoMaker {
         assetwriter.startWriting()
         assetwriter.startSession(atSourceTime: CMTime.zero)
         
-        let framesPerSecond = 30.0
-        
-        let totalFrames = duration * framesPerSecond
-        var frameCount = 0.0
-        while frameCount < totalFrames {
+        let totalFrames = Int((duration * CGFloat(framesPerSecond)).rounded(.up))
+        let encodedFrames = min(totalFrames, encodedSeconds * Int(framesPerSecond))
+        var frameCount = 0
+        while frameCount < encodedFrames {
             // A writer that failed never becomes ready again, so this would loop forever.
             guard assetwriter.status == .writing else {
                 throw assetwriter.error ?? VideoMakerError.failedToCreateVideo
             }
             if assetWriterInput.isReadyForMoreMediaData {
-                let frameTime = CMTimeMake(value: Int64(frameCount), timescale: Int32(framesPerSecond))
+                let frameTime = CMTime(value: Int64(frameCount), timescale: framesPerSecond)
                 assetWriterAdaptor.append(pixelBuffer!, withPresentationTime: frameTime)
-                frameCount+=1
+                frameCount += 1
             }
         }
 
         assetWriterInput.markAsFinished()
+        assetwriter.endSession(atSourceTime: CMTime(value: Int64(encodedFrames), timescale: framesPerSecond))
         await assetwriter.finishWriting()
 
         pixelBuffer = nil
@@ -196,6 +230,7 @@ class VideoMaker {
         return try await merge(
             audio: contentUrl,
             and: silentVideoURL,
+            duration: CMTime(value: Int64(totalFrames), timescale: framesPerSecond),
             videoName: videoName
         ).path
     }
