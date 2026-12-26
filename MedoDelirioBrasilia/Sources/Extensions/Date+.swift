@@ -182,10 +182,9 @@ extension Date {
 
 extension Date {
 
-    var minutesAndSecondsFromNow: String {
-        let twoMinutesFromLastUpdate = Calendar.current.date(byAdding: .minute, value: 2, to: self)
-
-        guard let endDate = twoMinutesFromLastUpdate else { return "" }
+    /// How long until `minutes` have passed since this date, like "58 segundos".
+    func timeUntil(addingMinutes minutes: Int) -> String {
+        guard let endDate = Calendar.current.date(byAdding: .minute, value: minutes, to: self) else { return "" }
         let components = Calendar.current.dateComponents([.minute, .second], from: .now, to: endDate)
 
         guard let minutes = components.minute, let seconds = components.second else { return "" }

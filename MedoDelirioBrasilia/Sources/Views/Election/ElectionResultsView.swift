@@ -118,7 +118,7 @@ struct ElectionResultsView: View {
                 .padding(.bottom, .spacing(.large))
                 .frame(maxWidth: .infinity)
             }
-            .refreshable {
+            .refreshableOnceSettled {
                 await load()
             }
             .toast($toast)

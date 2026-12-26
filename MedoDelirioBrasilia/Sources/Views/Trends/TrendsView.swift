@@ -52,7 +52,7 @@ struct TrendsView: View {
                     // Pessoais picker used to give before it went away.
                     .padding(.top, .spacing(.xLarge))
                 }
-                .refreshable {
+                .refreshableOnceSettled {
                     await audienceViewModel.onPullToRefreshLists()
                 }
             } else {

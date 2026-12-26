@@ -51,11 +51,17 @@ extension MostSharedByAudienceView {
         private let justNowText: String = "agora mesmo"
 
         private let trendsService: TrendsServiceProtocol
+        private let apiClient: APIClientProtocol
+        private let sendPendingShares: () async -> Void
 
         init(
-            trendsService: TrendsServiceProtocol
+            trendsService: TrendsServiceProtocol,
+            apiClient: APIClientProtocol = APIClient.shared,
+            sendPendingShares: @escaping () async -> Void = { await TrendsUploader.shares.sendNow() }
         ) {
             self.trendsService = trendsService
+            self.apiClient = apiClient
+            self.sendPendingShares = sendPendingShares
         }
     }
 }
@@ -70,7 +76,7 @@ extension MostSharedByAudienceView.ViewModel {
         // Check if enough time has passed for a retry
         if didPullDownToRefresh, !lastTimePulledDownToRefresh.minutesPassed(1) {
             displayToast(
-                String(format: Shared.Sync.waitMessage, lastTimePulledDownToRefresh.minutesAndSecondsFromNow)
+                String(format: Shared.Sync.waitMessage, lastTimePulledDownToRefresh.timeUntil(addingMinutes: 1))
             )
             return
         }
@@ -79,7 +85,7 @@ extension MostSharedByAudienceView.ViewModel {
             lastTimePulledDownToRefresh = .now
         }
 
-        guard await APIClient.shared.serverIsAvailable() else {
+        guard await apiClient.serverIsAvailable() else {
             soundsState = .error("")
             songsState = .error("")
             episodesState = .error("")
@@ -89,7 +95,7 @@ extension MostSharedByAudienceView.ViewModel {
 
         // So the rankings already count what this person just shared. They load even if
         // this fails.
-        await TrendsUploader.shares.sendNow()
+        await sendPendingShares()
 
         await loadSoundsList()
         await loadSongsList()
