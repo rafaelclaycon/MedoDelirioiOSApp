@@ -27,6 +27,10 @@ import UIKit
 /// `onShared` runs once a share completes: a destination (Messages, Copiar, …) was picked
 /// and took the link. Opening the sheet, or closing it without picking one, doesn't count.
 /// `ShareLink` has no callback for that, so `ShareLinkObserver` listens to its sheet.
+///
+/// `@MainActor` is spelled out because the one `View` implies makes the compiler forget,
+/// in Swift 5 mode, that `onShared` is `@Sendable`, and warn about it.
+@MainActor
 struct LinkShareButton: View {
 
     let url: URL

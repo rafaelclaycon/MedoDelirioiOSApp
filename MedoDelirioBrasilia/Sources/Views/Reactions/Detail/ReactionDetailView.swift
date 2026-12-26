@@ -180,6 +180,8 @@ extension ReactionDetailView {
 
 extension ReactionDetailView {
 
+    // Spelled out for `onShared`: see `LinkShareButton`.
+    @MainActor
     struct ToolbarControls: ToolbarContent {
 
         @Binding var contentSortOption: Int
