@@ -170,6 +170,7 @@ extension LocalDatabase {
         try db.run(updateQuery)
     }
 
+    /// Any sound when `includeOffensive` is on, not only the offensive ones.
     func randomSound(
         includeOffensive: Bool
     ) throws -> Sound? {
@@ -178,12 +179,15 @@ extension LocalDatabase {
         let authorName = Expression<String>("name")
         let isOffensive = Expression<Bool>("isOffensive")
 
-        let query = soundTable
+        var query = soundTable
             .select(soundTable[*], author[authorName])
             .join(author, on: soundTable[authorId] == author[authorTableId])
-            .where(soundTable[isOffensive] == includeOffensive)
             .order(Expression<Void>(literal: "RANDOM()"))
             .limit(1)
+
+        if !includeOffensive {
+            query = query.filter(soundTable[isOffensive] == false)
+        }
 
         if let row = try db.pluck(query) {
             return try sound(from: row, authorName: row[author[authorName]])

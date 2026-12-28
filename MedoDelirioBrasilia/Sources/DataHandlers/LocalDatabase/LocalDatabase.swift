@@ -215,9 +215,10 @@ class LocalDatabase: LocalDatabaseProtocol {
     
     // MARK: - Setup
     
-    init() {
+    /// Tests pass ":memory:" to stay away from the app's own database.
+    init(filepath: String = LocalDatabase.databaseFilepath()) {
         do {
-            db = try Connection(LocalDatabase.databaseFilepath())
+            db = try Connection(filepath)
         } catch {
             fatalError(error.localizedDescription)
         }
