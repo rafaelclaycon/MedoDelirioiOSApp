@@ -343,15 +343,10 @@ struct MainView: View {
             guard let deepLink else { return }
             handleDeepLink(deepLink)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .navigateToTrends)) { _ in
-            if usesSidebarLayout {
-                sidebarSelection = .trends
-                return
-            }
-            selectTab(.search)
-            searchTabPath.append(SearchNavigationDestination.trends)
+        .onReceive(NotificationCenter.default.publisher(for: .didTapPush)) { _ in
+            openPendingPush()
         }
-        // Push notifications and Pesquisar's "Ver Episódios".
+        // Pesquisar's "Ver Episódios".
         .onReceive(NotificationCenter.default.publisher(for: .navigateToTab)) { notification in
             guard let tab = notification.userInfo?[NavigateToTabKey.phoneTab] as? PhoneTab else { return }
             selectTab(tab)
@@ -362,6 +357,7 @@ struct MainView: View {
             Text(deepLinkErrorMessage)
         }
         .onAppear {
+            openPendingPush()
             episodePlayer.setSceneActive(scenePhase == .active)
             if scenePhase == .active { visitReporter.appBecameActive() }
             episodePlayer.progressStore = episodeProgressStore
@@ -856,10 +852,11 @@ struct MainView: View {
         episodesPath.append(episode)
     }
 
-    /// Routes a Trends top-chart Siri Suggestion to the Trends screen (its own sidebar
-    /// item, or under the Search tab on the tab bar), carrying the requested time
-    /// interval via `TrendsHelper` for the view to apply.
-    private func goToTrends(timeInterval: TrendsTimeInterval) {
+    /// Routes a Trends top-chart Siri Suggestion or a weekly sounds push to the
+    /// Trends screen (its own sidebar item, or under the Search tab on the tab bar),
+    /// carrying the requested ranking via `TrendsHelper` for the view to apply.
+    private func goToTrends(timeInterval: TrendsTimeInterval, soundsMetric: TrendsMetric = .shares) {
+        trendsHelper.soundsMetricToGoTo = soundsMetric
         trendsHelper.timeIntervalToGoTo = timeInterval
         if usesSidebarLayout {
             sidebarSelection = .trends
@@ -868,6 +865,22 @@ struct MainView: View {
         selectTab(.search)
         if searchTabPath.isEmpty {
             searchTabPath.append(SearchNavigationDestination.trends)
+        }
+    }
+
+    /// Goes where the last tapped push leads, if `MainView` hasn't been there yet.
+    private func openPendingPush() {
+        switch PendingPushDestination.take() {
+        case .episodes:
+            selectTab(.episodes)
+        case .reactions:
+            selectTab(.reactions)
+        case .weeklySounds(let metric):
+            // One Trends screen only: another one already open would take the request.
+            searchTabPath = NavigationPath()
+            goToTrends(timeInterval: .lastWeek, soundsMetric: metric)
+        case nil:
+            break
         }
     }
 

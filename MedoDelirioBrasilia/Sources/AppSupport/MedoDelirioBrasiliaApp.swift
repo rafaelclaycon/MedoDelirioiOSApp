@@ -392,24 +392,15 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             switch type {
             case .newEpisode:
                 Task { await AnalyticsService().send(originatingScreen: "PushNotification", action: "episode_notification_opened") }
-                NotificationCenter.default.post(
-                    name: .navigateToTab,
-                    object: nil,
-                    userInfo: [NavigateToTabKey.phoneTab: PhoneTab.episodes]
-                )
             case .weeklyTopSounds:
                 Task { await AnalyticsService().send(originatingScreen: "PushNotification", action: "weekly_top_sounds_notification_opened") }
-                NotificationCenter.default.post(name: .navigateToTrends, object: nil)
             case .weeklyTopReactions:
                 Task { await AnalyticsService().send(originatingScreen: "PushNotification", action: "weekly_top_reactions_notification_opened") }
-                NotificationCenter.default.post(
-                    name: .navigateToTab,
-                    object: nil,
-                    userInfo: [NavigateToTabKey.phoneTab: PhoneTab.reactions]
-                )
             case .contentUpdate:
                 break // Silent push; never user-visible, so never tapped.
             }
+            PendingPushDestination.set(type.destination(userInfo: userInfo))
+            NotificationCenter.default.post(name: .didTapPush, object: nil)
         }
 
         completionHandler()

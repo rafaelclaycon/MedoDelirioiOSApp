@@ -140,13 +140,13 @@ struct MostSharedByAudienceView: View {
             viewModel.onLastCheckStringUpdatingTimerFired()
         }
         .onAppear {
-            applyTimeIntervalFromSiriIfNeeded()
+            applyRequestedRankingIfNeeded()
             Task {
                 await viewModel.onViewAppeared()
             }
         }
         .onChange(of: trendsHelper.timeIntervalToGoTo) {
-            applyTimeIntervalFromSiriIfNeeded()
+            applyRequestedRankingIfNeeded()
         }
         .alert(isPresented: $viewModel.showAlert) {
             Alert(title: Text(viewModel.alertTitle), message: Text(viewModel.alertMessage), dismissButton: .default(Text("OK")))
@@ -160,12 +160,12 @@ struct MostSharedByAudienceView: View {
 
     // MARK: - Functions
 
-    /// Applies a time interval requested by a Trends Siri Suggestion. Setting `soundsTimeInterval`
-    /// triggers the existing `.onChange` that reloads the sounds ranking for that interval.
-    /// The suggestions are for the most shared, so the ranking goes back to shares too.
-    private func applyTimeIntervalFromSiriIfNeeded() {
+    /// Applies the sounds ranking requested by a Trends Siri Suggestion or by a weekly
+    /// sounds push. Setting `soundsTimeInterval` or `soundsMetric` triggers the existing
+    /// `.onChange` that reloads the ranking.
+    private func applyRequestedRankingIfNeeded() {
         guard let interval = trendsHelper.timeIntervalToGoTo else { return }
-        viewModel.soundsMetric = .shares
+        viewModel.soundsMetric = trendsHelper.soundsMetricToGoTo
         viewModel.soundsTimeInterval = interval
         trendsHelper.timeIntervalToGoTo = nil
     }

@@ -22,8 +22,10 @@ import SwiftUI
     // To Reactions tab
     var reactionIdToNavigateTo: String = ""
 
-    // From Siri Suggestions
+    // From Siri Suggestions and the weekly sounds pushes
     var timeIntervalToGoTo: TrendsTimeInterval? = nil
+    /// Goes with `timeIntervalToGoTo`. Set it first.
+    var soundsMetricToGoTo: TrendsMetric = .shares
     var refreshMostSharedByAudienceList: Bool = false
 
     /// Tells `MainContentView` which sub-mode to switch to (Favorites, Folders, Authors)
