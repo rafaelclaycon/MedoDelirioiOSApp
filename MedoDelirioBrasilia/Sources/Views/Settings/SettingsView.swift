@@ -50,7 +50,7 @@ struct SettingsView: View {
                             helper.updateSoundsList = true
                         }
                 } footer: {
-                    Text("Algumas vírgulas e músicas contam com muitos palavrões. Ao marcar essa opção, você concorda que tem mais de 18 anos e que deseja ver esses conteúdos.")
+                    Text("Algumas vírgulas e músicas contam com muitos palavrões. Ative essa opção se quiser ver esses conteúdos.")
                 }
 
 
