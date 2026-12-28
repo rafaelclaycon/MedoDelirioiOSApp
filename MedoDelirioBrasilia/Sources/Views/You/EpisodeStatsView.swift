@@ -298,7 +298,7 @@ extension EpisodeStatsView {
                     .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    TitleText(title)
                         .font(.subheadline)
                         .bold()
                         .lineLimit(2)

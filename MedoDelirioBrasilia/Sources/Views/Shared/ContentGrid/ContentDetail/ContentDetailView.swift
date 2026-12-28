@@ -150,7 +150,7 @@ extension ContentDetailView {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title)
+                TitleText(title)
                     .font(.title2)
 
                 Button {

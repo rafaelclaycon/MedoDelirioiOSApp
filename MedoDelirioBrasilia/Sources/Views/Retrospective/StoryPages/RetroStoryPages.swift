@@ -294,7 +294,7 @@ struct TopSoundStory: View {
                 StoryKicker(text: rank == 1 ? "Sua Vírgula do ano" : "Sua Vírgula nº \(rank)")
                     .storyEntrance(0.1)
 
-                Text(item.contentName)
+                TitleText(item.contentName)
                     .font(.system(size: 44, weight: .heavy))
                     .lineLimit(4)
                     .minimumScaleFactor(0.6)
@@ -450,7 +450,7 @@ struct TopEpisodeStory: View {
                     .padding(.vertical, 28)
                     .storyEntrance(0.25)
 
-                Text(episode.title)
+                TitleText(episode.title)
                     .font(.system(size: 32, weight: .heavy))
                     .lineLimit(4)
                     .minimumScaleFactor(0.6)

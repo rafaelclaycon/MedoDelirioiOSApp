@@ -303,7 +303,7 @@ extension MonthlyStatsView {
         private func topCard(title: String, name: String, color: Color, artwork: MonthlyHighlight.Artwork) -> some View {
             SeuMesCard(title: title, showsChevron: true) {
                 VStack(alignment: .leading, spacing: .spacing(.small)) {
-                    Text(name)
+                    TitleText(name)
                         .font(.headline)
                         .foregroundStyle(color)
                         .lineLimit(2, reservesSpace: true)

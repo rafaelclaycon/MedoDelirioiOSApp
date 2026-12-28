@@ -432,7 +432,7 @@ struct MonthlyStatsShareCard: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
 
-                Text(highlight.detailText(nameColor: .brightYellow))
+                MonthlyHighlightDetailText(highlight: highlight, nameColor: .brightYellow)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.85))
                     .lineLimit(4)
@@ -488,7 +488,7 @@ struct MonthlyStatsShareCard: View {
                         .lineLimit(3)
                         .minimumScaleFactor(0.7)
 
-                    Text(highlight.detailText(nameColor: .brightYellow))
+                    MonthlyHighlightDetailText(highlight: highlight, nameColor: .brightYellow)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(5)
@@ -661,7 +661,7 @@ struct MonthlyStatsShareCard: View {
                         .frame(width: nameSize, alignment: .leading)
 
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(item.contentName)
+                        TitleText(item.contentName)
                             .font(.system(size: nameSize, weight: .bold))
                             .lineLimit(1)
 
@@ -688,7 +688,7 @@ struct MonthlyStatsShareCard: View {
                     .foregroundStyle(Color.brightYellow)
                     .frame(width: 16, alignment: .leading)
 
-                Text(episode.title)
+                TitleText(episode.title)
                     .font(.system(size: 15, weight: .bold))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

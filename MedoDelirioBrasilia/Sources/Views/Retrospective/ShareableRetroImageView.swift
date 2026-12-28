@@ -154,7 +154,7 @@ struct ShareableRetroImageView: View {
     private var soundsList: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(topSounds.prefix(hasEpisodes ? 4 : 5).enumerated()), id: \.offset) { index, sound in
-                Text("\(index + 1) \(sound.contentName)")
+                TitleText("\(index + 1) \(sound.contentName)")
                     .font(.system(size: 36, weight: .bold))
                     .foregroundStyle(RetroPalette.ink)
                     .lineLimit(1)
@@ -182,7 +182,7 @@ struct ShareableRetroImageView: View {
             if let topEpisodeTitle {
                 VStack(alignment: .leading, spacing: 8) {
                     label("Episódio mais\nouvido")
-                    Text(topEpisodeTitle)
+                    TitleText(topEpisodeTitle)
                         .font(.system(size: 30, weight: .bold))
                         .foregroundStyle(RetroPalette.value)
                         .lineLimit(3)

@@ -17,6 +17,8 @@ protocol UserSettingsProtocol {
 
 final class UserSettings: UserSettingsProtocol {
 
+    static let showExplicitContentKey = "showExplicitContent"
+
     private let userDefaults: UserDefaults
 
     init(
@@ -31,7 +33,7 @@ final class UserSettings: UserSettingsProtocol {
 extension UserSettings {
 
     func getShowExplicitContent() -> Bool {
-        guard let value = userDefaults.object(forKey: "showExplicitContent") else {
+        guard let value = userDefaults.object(forKey: Self.showExplicitContentKey) else {
             return false
         }
         return Bool(value as! Bool)
@@ -168,7 +170,7 @@ extension UserSettings {
 extension UserSettings {
 
     func setShowExplicitContent(to newValue: Bool) {
-        userDefaults.set(newValue, forKey: "showExplicitContent")
+        userDefaults.set(newValue, forKey: Self.showExplicitContentKey)
     }
     
     func saveMainSoundListSoundSortOption(_ newValue: Int) {

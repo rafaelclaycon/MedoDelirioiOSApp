@@ -32,15 +32,33 @@ enum SeuMesPalette {
 
 extension MonthlyHighlight {
 
-    /// The sentence with its names in `color`.
-    func detailText(nameColor: Color) -> AttributedString {
-        var text = AttributedString(detail)
+    /// The sentence with its names in `nameColor`. The names go through the censor too, so
+    /// they're still found in the sentence.
+    func detailText(nameColor: Color, censored: Bool) -> AttributedString {
+        var text = AttributedString(censored ? ProfanityCensor.censored(detail) : detail)
         for name in emphasized where !name.isEmpty {
-            if let range = text.range(of: name) {
+            if let range = text.range(of: censored ? ProfanityCensor.censored(name) : name) {
                 text[range].foregroundColor = nameColor
             }
         }
         return text
+    }
+}
+
+/// A highlight's sentence, censored like a `TitleText` because it can name a Vírgula or an
+/// episode.
+struct MonthlyHighlightDetailText: View {
+
+    let highlight: MonthlyHighlight
+    let nameColor: Color
+
+    @AppStorage(UserSettings.showExplicitContentKey) private var showExplicitContent = false
+
+    var body: some View {
+        Text(highlight.detailText(nameColor: nameColor, censored: !showExplicitContent))
+            .accessibilityLabel(
+                Text(verbatim: showExplicitContent ? highlight.detail : ProfanityCensor.spoken(highlight.detail))
+            )
     }
 }
 
@@ -178,7 +196,7 @@ struct SeuMesHighlightCard: View {
                         .bold()
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text(highlight.detailText(nameColor: SeuMesPalette.name))
+                    MonthlyHighlightDetailText(highlight: highlight, nameColor: SeuMesPalette.name)
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -311,7 +329,7 @@ struct MonthlyStatsDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                TitleText(title)
                     .font(.body)
                     .lineLimit(2)
                 Text(detail)

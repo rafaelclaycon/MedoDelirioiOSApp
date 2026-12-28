@@ -59,7 +59,7 @@ struct TopChartRow: View {
                 NumberBadgeView(number: item.rankNumber, showBackgroundCircle: !showStripedList)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(item.contentName)
+                    TitleText(item.contentName)
                         .bold()
                     Text(item.contentAuthorName)
                         .foregroundStyle(.gray)
@@ -145,7 +145,7 @@ extension TopChartRow {
                 }
 
                 VStack(alignment: .leading, spacing: .spacing(.xxSmall)) {
-                    Text(item.contentName)
+                    TitleText(item.contentName)
                         .bold()
                     Text(item.contentAuthorName)
                         .foregroundStyle(.gray)

@@ -131,7 +131,8 @@ struct Shared {
     static let contentFilterMessageForSongsiPadMac = "Algumas músicas não estão sendo exibidas pois a opção Exibir Conteúdo Sensível está desativada.\n\nVocê pode mudar isso na tela de Configurações (ícone de engrenagem no topo da barra lateral do app)."
     
     static func contentNotFoundAlertTitle(_ contentName: String) -> String {
-        return "Conteúdo \"\(contentName)\" Indisponível"
+        let name = UserSettings().getShowExplicitContent() ? contentName : ProfanityCensor.censored(contentName)
+        return "Conteúdo \"\(name)\" Indisponível"
     }
     static let contentNotFoundAlertMessage = "Devido a um problema técnico, o conteúdo que você quer acessar não está disponível."
     static let serverContentNotAvailableMessage = "Provavelmente houve um problema com o download desse conteúdo.\n\nPor favor, reporte esse erro para mim através do e-mail nas Configurações."

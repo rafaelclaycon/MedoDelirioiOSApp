@@ -36,7 +36,7 @@ struct ModernContent {
         var body: some View {
             HStack {
                 VStack(alignment: .leading, spacing: .spacing(.small)) {
-                    Text(title)
+                    TitleText(title)
                         .fontDesign(.rounded)
                         .font(.body)
                         .lineLimit(2)
