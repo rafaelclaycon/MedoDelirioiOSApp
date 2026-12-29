@@ -162,6 +162,19 @@ final class EpisodePlayer {
         await performDownloadAndPlay(episode: episode, generation: generation)
     }
 
+    /// Plays the given episode from `time`, downloading it first if needed. Unlike
+    /// `play(episode:)`, never pauses: an episode that's already playing jumps there and
+    /// keeps going.
+    @MainActor
+    func play(episode: PodcastEpisode, from time: TimeInterval) async {
+        if !(isCurrentEpisode(episode) && isPlaying) {
+            await play(episode: episode)
+        }
+        // Not if the download was called off, or is waiting for an OK to use mobile data.
+        guard isCurrentEpisode(episode) else { return }
+        seek(to: time)
+    }
+
     /// Toggles between playing and paused states.
     @MainActor
     func togglePlayPause() {

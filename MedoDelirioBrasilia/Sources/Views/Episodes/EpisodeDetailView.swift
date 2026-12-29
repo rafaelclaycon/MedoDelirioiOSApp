@@ -482,8 +482,7 @@ struct EpisodeDetailView: View {
             guard pendingChapterID == nil else { return }
             pendingChapterID = chapter.id
             Task {
-                await episodePlayer.play(episode: episode)
-                episodePlayer.seek(to: chapter.start)
+                await episodePlayer.play(episode: episode, from: chapter.start)
                 if pendingChapterID == chapter.id {
                     pendingChapterID = nil
                 }
@@ -627,8 +626,7 @@ struct EpisodeDetailView: View {
 
             Button {
                 Task {
-                    await episodePlayer.play(episode: episode)
-                    episodePlayer.seek(to: bookmark.timestamp)
+                    await episodePlayer.play(episode: episode, from: bookmark.timestamp)
                 }
             } label: {
                 Image(systemName: "play.fill")

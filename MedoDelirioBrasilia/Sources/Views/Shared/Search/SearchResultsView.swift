@@ -1088,9 +1088,7 @@ struct TranscriptCueRow: View {
     private func playFromTimestamp() {
         isLoading = true
         Task {
-            await player.play(episode: episode)
-            try? await Task.sleep(for: .milliseconds(300))
-            player.seek(to: match.timestamp)
+            await player.play(episode: episode, from: match.timestamp)
             isLoading = false
         }
     }
