@@ -14,6 +14,7 @@ struct MostSharedByAudienceView: View {
     @Binding var tabSelection: PhoneTab
     @Binding var activePadScreen: PadScreen?
     @Environment(TrendsHelper.self) private var trendsHelper
+    @Environment(SettingsHelper.self) private var settingsHelper
     @Environment(\.scenePhase) var scenePhase
     @Environment(\.usesSidebarLayout) private var usesSidebarLayout
     @Environment(\.push) private var push
@@ -42,7 +43,7 @@ struct MostSharedByAudienceView: View {
                     navigateToText: "Ir para Conteúdo",
                     metric: $viewModel.soundsMetric,
                     navigateToAction: { soundId in
-                        navigateTo(content: soundId)
+                        viewModel.onContentSelected(soundId, navigate: navigateTo(content:))
                     },
                     retryAction: {
                         Task {
@@ -69,7 +70,7 @@ struct MostSharedByAudienceView: View {
                     navigateToText: "Ir para Conteúdo",
                     metric: $viewModel.songsMetric,
                     navigateToAction: { songId in
-                        navigateTo(content: songId)
+                        viewModel.onContentSelected(songId, navigate: navigateTo(content:))
                     },
                     retryAction: {
                         Task {
@@ -148,8 +149,26 @@ struct MostSharedByAudienceView: View {
         .onChange(of: trendsHelper.timeIntervalToGoTo) {
             applyRequestedRankingIfNeeded()
         }
-        .alert(isPresented: $viewModel.showAlert) {
-            Alert(title: Text(viewModel.alertTitle), message: Text(viewModel.alertMessage), dismissButton: .default(Text("OK")))
+        .alert(viewModel.alertTitle, isPresented: $viewModel.showAlert) {
+            Button("OK") {}
+        } message: {
+            Text(viewModel.alertMessage)
+        }
+        .alert(
+            viewModel.hiddenContent?.type == .song ? "Essa música tem conteúdo sensível" : "Essa vírgula tem conteúdo sensível",
+            isPresented: $viewModel.showHiddenContentAlert,
+            presenting: viewModel.hiddenContent
+        ) { content in
+            Button("Ativar") {
+                viewModel.onShowSensitiveContentConfirmed(content) { contentId in
+                    settingsHelper.updateSoundsList = true
+                    navigateTo(content: contentId)
+                }
+            }
+
+            Button("Cancelar", role: .cancel) {}
+        } message: { _ in
+            Text("Ela está escondida porque a opção Exibir conteúdo sensível está desativada. Ao ativar, todas as vírgulas e músicas com palavrões passam a aparecer no app.")
         }
         .onChange(of: scenePhase) {
             Task {
@@ -633,9 +652,12 @@ extension MostSharedByAudienceView {
                 database: FakeLocalDatabase(),
                 apiClient: FakeAPIClient(),
                 contentRepository: FakeContentRepository()
-            )
+            ),
+            contentRepository: FakeContentRepository()
         ),
         tabSelection: .constant(.episodes),
         activePadScreen: .constant(.trends)
     )
+    .environment(TrendsHelper())
+    .environment(SettingsHelper())
 }

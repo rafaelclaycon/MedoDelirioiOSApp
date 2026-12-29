@@ -100,9 +100,12 @@ struct TrendsView: View {
                 database: FakeLocalDatabase(),
                 apiClient: FakeAPIClient(),
                 contentRepository: FakeContentRepository()
-            )
+            ),
+            contentRepository: FakeContentRepository()
         ),
         tabSelection: .constant(.episodes),
         activePadScreen: .constant(.trends)
     )
+    .environment(TrendsHelper())
+    .environment(SettingsHelper())
 }

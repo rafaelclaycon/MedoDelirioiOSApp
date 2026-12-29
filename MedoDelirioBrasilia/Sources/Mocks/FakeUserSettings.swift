@@ -20,6 +20,10 @@ final class FakeUserSettings: UserSettingsProtocol {
         return hasJoinedFolderResearch
     }
 
+    func setShowExplicitContent(to newValue: Bool) {
+        showExplicitContent = newValue
+    }
+
     func authorSortOption(_ newValue: Int) {
         //
     }

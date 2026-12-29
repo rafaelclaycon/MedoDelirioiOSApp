@@ -25,9 +25,16 @@ struct MostSharedByAudienceViewModelTests {
         func sendUserPersonalTrendsToServerIfEnabled() async {}
     }
 
-    private func makeSUT() -> MostSharedByAudienceView.ViewModel {
-        MostSharedByAudienceView.ViewModel(
+    private func makeSUT(
+        content: [AnyEquatableMedoContent] = [],
+        userSettings: FakeUserSettings = FakeUserSettings()
+    ) -> MostSharedByAudienceView.ViewModel {
+        let contentRepository = FakeContentRepository()
+        contentRepository.content = content
+        return MostSharedByAudienceView.ViewModel(
             trendsService: EmptyTrendsService(),
+            contentRepository: contentRepository,
+            userSettings: userSettings,
             apiClient: FakeAPIClient(),
             sendPendingShares: {}
         )
@@ -47,5 +54,62 @@ struct MostSharedByAudienceViewModelTests {
         #expect(messages.count == 1)
         #expect(messages.first?.contains("minuto") == false)
         #expect(messages.first?.contains("segundo") == true)
+    }
+
+    // MARK: - Going to content
+
+    private let sensitive = AnyEquatableMedoContent(Sound(id: "sensitive", title: "A", isOffensive: true))
+    private let regular = AnyEquatableMedoContent(Sound(id: "regular", title: "B", isOffensive: false))
+
+    @Test
+    func onContentSelected_whenSensitiveContentIsHidden_shouldAskInsteadOfNavigating() {
+        let sut = makeSUT(content: [sensitive, regular])
+        var opened: [String] = []
+
+        sut.onContentSelected("sensitive") { opened.append($0) }
+
+        #expect(opened.isEmpty)
+        #expect(sut.showHiddenContentAlert)
+        #expect(sut.hiddenContent?.id == "sensitive")
+    }
+
+    @Test
+    func onContentSelected_whenSensitiveContentIsShown_shouldNavigate() {
+        let userSettings = FakeUserSettings()
+        userSettings.showExplicitContent = true
+        let sut = makeSUT(content: [sensitive], userSettings: userSettings)
+        var opened: [String] = []
+
+        sut.onContentSelected("sensitive") { opened.append($0) }
+
+        #expect(opened == ["sensitive"])
+        #expect(!sut.showHiddenContentAlert)
+    }
+
+    @Test(arguments: ["regular", "unknown"])
+    func onContentSelected_whenNotSensitive_shouldNavigate(contentId: String) {
+        let sut = makeSUT(content: [sensitive, regular])
+        var opened: [String] = []
+
+        sut.onContentSelected(contentId) { opened.append($0) }
+
+        #expect(opened == [contentId])
+        #expect(!sut.showHiddenContentAlert)
+    }
+
+    @Test
+    func onShowSensitiveContentConfirmed_shouldTurnTheSettingOnBeforeNavigating() {
+        let userSettings = FakeUserSettings()
+        let sut = makeSUT(content: [sensitive], userSettings: userSettings)
+        var opened: [String] = []
+        var wasOnWhenNavigating = false
+
+        sut.onShowSensitiveContentConfirmed(sensitive) {
+            opened.append($0)
+            wasOnWhenNavigating = userSettings.showExplicitContent
+        }
+
+        #expect(opened == ["sensitive"])
+        #expect(wasOnWhenNavigating)
     }
 }

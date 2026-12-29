@@ -222,11 +222,12 @@ struct MainView: View {
                             switch screen {
                             case .trends:
                                 TrendsView(
-                                    audienceViewModel: MostSharedByAudienceView.ViewModel(trendsService: trendsService),
+                                    audienceViewModel: MostSharedByAudienceView.ViewModel(trendsService: trendsService, contentRepository: contentRepository),
                                     tabSelection: tabSelection,
                                     activePadScreen: .constant(.trends)
                                 )
                                 .environment(trendsHelper)
+                                .environment(settingsHelper)
                             }
                         }
                     }
@@ -630,11 +631,12 @@ struct MainView: View {
                 Tab(Shared.TabInfo.name(PadScreen.trends), systemImage: Shared.TabInfo.symbol(PadScreen.trends), value: SidebarTab.trends) {
                     NavigationStack(path: $trendsPath) {
                         TrendsView(
-                            audienceViewModel: MostSharedByAudienceView.ViewModel(trendsService: trendsService),
+                            audienceViewModel: MostSharedByAudienceView.ViewModel(trendsService: trendsService, contentRepository: contentRepository),
                             tabSelection: tabSelection,
                             activePadScreen: trendsSidebarScreen
                         )
                         .environment(trendsHelper)
+                        .environment(settingsHelper)
                         .navigationDestination(for: GeneralNavigationDestination.self) { screen in
                             GeneralRouter(destination: screen, contentRepository: contentRepository)
                         }
@@ -721,11 +723,12 @@ struct MainView: View {
                         switch screen {
                         case .trends:
                             TrendsView(
-                                audienceViewModel: MostSharedByAudienceView.ViewModel(trendsService: trendsService),
+                                audienceViewModel: MostSharedByAudienceView.ViewModel(trendsService: trendsService, contentRepository: contentRepository),
                                 tabSelection: tabSelection,
                                 activePadScreen: trendsSidebarScreen
                             )
                             .environment(trendsHelper)
+                            .environment(settingsHelper)
                         }
                     }
                 }

@@ -44,7 +44,7 @@ final class FakeContentRepository: ContentRepositoryProtocol {
     }
 
     func content(withIds contentIds: [String]) throws -> [AnyEquatableMedoContent] {
-        []
+        content.filter { contentIds.contains($0.id) }
     }
 
     func sounds(matchingTitle title: String, _ allowSensitive: Bool) -> [AnyEquatableMedoContent] {

@@ -44,6 +44,11 @@ extension MostSharedByAudienceView {
         var alertMessage: String = ""
         var showAlert: Bool = false
 
+        /// The content someone tapped that isn't in Vírgulas because "Exibir conteúdo sensível"
+        /// is off. It waits here for their answer in the alert.
+        var hiddenContent: AnyEquatableMedoContent?
+        var showHiddenContentAlert: Bool = false
+
         var displayToast: ((String) -> Void) = { _ in }
 
         private let lastCheckText: String = "Última consulta: "
@@ -51,15 +56,21 @@ extension MostSharedByAudienceView {
         private let justNowText: String = "agora mesmo"
 
         private let trendsService: TrendsServiceProtocol
+        private let contentRepository: ContentRepositoryProtocol
+        private let userSettings: UserSettingsProtocol
         private let apiClient: APIClientProtocol
         private let sendPendingShares: () async -> Void
 
         init(
             trendsService: TrendsServiceProtocol,
+            contentRepository: ContentRepositoryProtocol,
+            userSettings: UserSettingsProtocol = UserSettings(),
             apiClient: APIClientProtocol = APIClient.shared,
             sendPendingShares: @escaping () async -> Void = { await TrendsUploader.shares.sendNow() }
         ) {
             self.trendsService = trendsService
+            self.contentRepository = contentRepository
+            self.userSettings = userSettings
             self.apiClient = apiClient
             self.sendPendingShares = sendPendingShares
         }
@@ -350,6 +361,26 @@ extension MostSharedByAudienceView.ViewModel {
 
     public func onReloadPopularReactionsSelected() async {
         await loadReactionsGrid()
+    }
+
+    /// Goes to the content in Vírgulas, unless it's hidden there for being sensitive. In that
+    /// case it asks first.
+    public func onContentSelected(_ contentId: String, navigate: (String) -> Void) {
+        if
+            !userSettings.getShowExplicitContent(),
+            let content = try? contentRepository.content(withIds: [contentId]).first,
+            content.isOffensive
+        {
+            hiddenContent = content
+            showHiddenContentAlert = true
+        } else {
+            navigate(contentId)
+        }
+    }
+
+    public func onShowSensitiveContentConfirmed(_ content: AnyEquatableMedoContent, navigate: (String) -> Void) {
+        userSettings.setShowExplicitContent(to: true)
+        navigate(content.id)
     }
 
     public func onLastCheckStringUpdatingTimerFired() {

@@ -12,6 +12,7 @@ protocol UserSettingsProtocol {
     func getShowExplicitContent() -> Bool
     func getHasJoinedFolderResearch() -> Bool
 
+    func setShowExplicitContent(to newValue: Bool)
     func authorSortOption(_ newValue: Int)
 }
 
