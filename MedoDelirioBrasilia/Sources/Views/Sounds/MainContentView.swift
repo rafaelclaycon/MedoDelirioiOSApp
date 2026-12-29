@@ -137,10 +137,13 @@ extension MainContentView {
     func highlight(contentId: String) {
         guard !contentId.isEmpty else { return }
         viewModel.currentViewMode = .all
-        contentGridViewModel.highlight(id: contentId)
         trendsHelper.contentIdToNavigateTo = ""
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(600)) {
             contentGridViewModel.scrollTo = contentId
+        }
+        // Only once the scroll is done, or the button would shake before it's on screen.
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(1000)) {
+            contentGridViewModel.highlight(id: contentId)
             HapticFeedback.warning()
         }
     }

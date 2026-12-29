@@ -615,9 +615,10 @@ extension ContentGridViewModel {
 
 extension ContentGridViewModel {
 
+    /// Makes the button grow and shake once. The id only stays in as long as that takes.
     public func highlight(id contentId: String) {
         highlightKeeper.insert(contentId)
-        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(2)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(1500)) {
             self.highlightKeeper.remove(contentId)
         }
     }

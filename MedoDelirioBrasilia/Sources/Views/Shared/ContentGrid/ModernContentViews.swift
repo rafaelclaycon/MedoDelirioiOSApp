@@ -22,15 +22,11 @@ struct ModernContent {
         let color: Color
         let isSong: Bool
         let isPlaying: Bool
-        let isHighlighted: Bool
 
         @Environment(\.colorScheme) private var colorScheme
 
         private var lowerPartColor: Color {
-            guard !isHighlighted else {
-                return .black
-            }
-            return colorScheme == .dark ? color : color.mix(with: .black, by: isPlaying ? 0.7 : 0.5)
+            colorScheme == .dark ? color : color.mix(with: .black, by: isPlaying ? 0.7 : 0.5)
         }
 
         var body: some View {
@@ -40,7 +36,7 @@ struct ModernContent {
                         .fontDesign(.rounded)
                         .font(.body)
                         .lineLimit(2)
-                        .foregroundStyle(isHighlighted ? .black : .primary)
+                        .foregroundStyle(.primary)
 
                     HStack(spacing: 10) {
                         if isSong {
@@ -148,10 +144,6 @@ extension ModernContent {
 
         @Environment(\.colorScheme) private var colorScheme
 
-        enum Background {
-            case regular, favorite, highlighted
-        }
-
         enum Mode {
             case regular, playing, upForSelection, selected
         }
@@ -166,33 +158,13 @@ extension ModernContent {
             }
         }
 
-        private var background: Background {
-            guard highlighted.contains(content.id) == false else {
-                return .highlighted
-            }
-            if favorites.contains(content.id) {
-                return .favorite
-            } else {
-                return .regular
-            }
+        private var isFavorite: Bool {
+            favorites.contains(content.id)
         }
 
-        private var backgroundOpacity: Double {
-            switch currentMode {
-            case .regular:
-                return 1.0
-            case .playing:
-                return 0.7
-            case .upForSelection:
-                return 0.7
-            case .selected:
-                return 1.0
-            }
-        }
-
-        /// Regular buttons in light mode already look pressed from their fill while playing.
+        /// In light mode, buttons already look pressed from their fill while playing.
         private var needsPressedOverlay: Bool {
-            currentMode == .playing && (colorScheme == .dark || background == .highlighted)
+            currentMode == .playing && colorScheme == .dark
         }
 
         private var subtitle: String {
@@ -214,28 +186,18 @@ extension ModernContent {
         private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
         private let unselectedForegroundColor: Color = .gray
         private let favoriteGradient = LinearGradient(gradient: Gradient(colors: [.red]), startPoint: .topLeading, endPoint: .bottomTrailing)
-        private let highlightGradient = LinearGradient(gradient: Gradient(colors: [.yellow]), startPoint: .topLeading, endPoint: .bottomTrailing)
 
         // MARK: - View Body
 
         var body: some View {
             ZStack {
-                Group {
-                    switch background {
-                    case .regular, .favorite:
-                        SimplestBackground(
-                            color: content.primaryColor,
-                            cornerRadius: shapeCornerRadius,
-                            isFavorite: favorites.contains(content.id),
-                            isSelected: currentMode == .selected,
-                            isPlaying: currentMode == .playing
-                        )
-                    case .highlighted:
-                        RoundedRectangle(cornerRadius: shapeCornerRadius, style: .continuous)
-                            .fill(highlightGradient)
-                            .opacity(backgroundOpacity)
-                    }
-                }
+                SimplestBackground(
+                    color: content.primaryColor,
+                    cornerRadius: shapeCornerRadius,
+                    isFavorite: isFavorite,
+                    isSelected: currentMode == .selected,
+                    isPlaying: currentMode == .playing
+                )
                 .frame(height: itemHeight)
 
                 MainText(
@@ -243,8 +205,7 @@ extension ModernContent {
                     subtitle: subtitle,
                     color: content.primaryColor,
                     isSong: content.type == .song,
-                    isPlaying: currentMode == .playing,
-                    isHighlighted: highlighted.contains(content.id)
+                    isPlaying: currentMode == .playing
                 )
                 .onReceive(timer) { time in
                     guard currentMode == .playing else { return }
@@ -253,7 +214,7 @@ extension ModernContent {
                     }
                 }
 
-                if isNew, background == .regular, currentMode == .regular {
+                if isNew, !isFavorite, currentMode == .regular {
                     VStack {
                         Spacer()
                         HStack {
@@ -307,7 +268,7 @@ extension ModernContent {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if background == .favorite, currentMode == .regular {
+                if isFavorite, currentMode == .regular {
                     FavoriteOverlay()
                 }
             }
@@ -328,14 +289,9 @@ extension ModernContent {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay {
-                if background == .highlighted {
-                    HighlightRingEffect(cornerRadius: shapeCornerRadius)
-                        .allowsHitTesting(false)
-                }
-            }
             .scaleEffect(currentMode == .playing ? 0.96 : 1.0)
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: currentMode == .playing)
+            .modifier(AttentionShake(isHighlighted: highlighted.contains(content.id)))
             .onAppear {
                 if currentMode != .playing {
                     timeRemaining = content.duration
@@ -364,8 +320,7 @@ extension ModernContent {
                 duration: content.duration,
                 color: content.primaryColor,
                 isSong: content.type == .song,
-                isPlaying: false,
-                isHighlighted: false
+                isPlaying: false
             )
             .frame(width: 300)
             .padding(.vertical, .spacing(.xLarge))
@@ -464,22 +419,50 @@ extension ModernContent {
 
 
 
-// MARK: - Highlight Ring Effect
+// MARK: - Attention Shake
 
-private struct HighlightRingEffect: View {
+/// Makes a button grow and shake once when it gets highlighted, then settle back.
+/// With Reduce Motion on, it only grows a little.
+private struct AttentionShake: ViewModifier {
 
-    let cornerRadius: CGFloat
+    let isHighlighted: Bool
 
-    @State private var phase: CGFloat = 0
+    @State private var shakeCount = 0
 
-    var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .stroke(Color.yellow, lineWidth: 1.5)
-            .scaleEffect(1 + phase * 0.12)
-            .opacity(Double(1 - phase) * 0.85)
-            .onAppear {
-                withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) {
-                    phase = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Pose {
+        var scale: CGFloat = 1
+        var angle: Double = 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: Pose(), trigger: shakeCount) { button, pose in
+                button
+                    .scaleEffect(pose.scale)
+                    .rotationEffect(.degrees(pose.angle))
+            } keyframes: { _ in
+                KeyframeTrack(\.scale) {
+                    CubicKeyframe(reduceMotion ? 1.04 : 1.16, duration: 0.2)
+                    LinearKeyframe(reduceMotion ? 1.04 : 1.16, duration: 0.5)
+                    SpringKeyframe(1, duration: 0.4, spring: .bouncy)
+                }
+                KeyframeTrack(\.angle) {
+                    let angle: Double = reduceMotion ? 0 : 2.5
+                    LinearKeyframe(0, duration: 0.15)
+                    CubicKeyframe(-angle, duration: 0.07)
+                    CubicKeyframe(angle, duration: 0.1)
+                    CubicKeyframe(-angle, duration: 0.1)
+                    CubicKeyframe(angle, duration: 0.1)
+                    CubicKeyframe(-angle * 0.5, duration: 0.1)
+                    CubicKeyframe(0, duration: 0.1)
+                }
+            }
+            // `initial` covers a button the grid only creates once it's already highlighted.
+            .onChange(of: isHighlighted, initial: true) {
+                if isHighlighted {
+                    shakeCount += 1
                 }
             }
     }
@@ -711,18 +694,27 @@ private struct HighlightRingEffect: View {
 }
 
 #Preview("Highlighted") {
-    ModernContent.Button(
-        content: Sound(
-            id: "JKL",
-            title: "Bom dia",
-            authorName: "Hamilton Mourão",
-            duration: 2
-        ),
-        favorites: Set<String>(),
-        highlighted: Set<String>(arrayLiteral: "JKL"),
-        nowPlaying: Set<String>(),
-        selectedItems: Set<String>(),
-        currentContentListMode: .constant(.regular)
-    )
+    @Previewable @State var highlighted = Set<String>()
+
+    VStack(spacing: .spacing(.xLarge)) {
+        ModernContent.Button(
+            content: Sound(
+                id: "JKL",
+                title: "Bom dia",
+                authorName: "Hamilton Mourão",
+                duration: 2
+            ),
+            favorites: Set<String>(),
+            highlighted: highlighted,
+            nowPlaying: Set<String>(),
+            selectedItems: Set<String>(),
+            currentContentListMode: .constant(.regular)
+        )
+        .frame(width: 180)
+
+        Button("Highlight") {
+            highlighted = highlighted.isEmpty ? ["JKL"] : []
+        }
+    }
     .padding()
 }

@@ -133,6 +133,8 @@ struct ContentGrid<
                                 isFavorite: viewModel.favoritesKeeper.contains(content.id)
                             )
                         }
+                        // Keeps a highlighted button above its neighbors while it grows.
+                        .zIndex(viewModel.highlightKeeper.contains(content.id) ? 1 : 0)
                     }
                 }
                 // Grid-specific alerts (folder operations). Uses the
