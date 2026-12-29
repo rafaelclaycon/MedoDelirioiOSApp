@@ -7,43 +7,46 @@
 
 import SwiftUI
 
+/// The outline of a folder that doesn't exist yet. Same size and silhouette as `FolderView`,
+/// so it lines up with the folders next to it.
 struct CreateFolderCell: View {
 
-    var body: some View {
-        VStack {
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.gray)
-                    .frame(height: 90)
-                    .opacity(0.15)
-                
-                Image(systemName: "folder.badge.plus")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 36)
-                    .foregroundColor(.gray)
-                    .opacity(0.7)
-            }
-            
-            HStack {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Nova Pasta...")
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                }
-                
-                Spacer()
-            }
-            .padding(.leading, 15)
-        }
-    }
+    /// Matches the scale `FolderView` uses for its icon.
+    private let scale: CGFloat = 0.85
 
+    var body: some View {
+        VStack(spacing: .spacing(.xSmall)) {
+            FolderBackShape(
+                tabWidth: 64 * scale,
+                tabHeight: 20 * scale,
+                hillRun: 30 * scale,
+                tabCornerRadius: 16 * scale,
+                bodyCornerRadius: 20 * scale
+            )
+            .stroke(.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [7, 6]))
+            .padding(1)
+            .frame(height: 150 * scale)
+            .overlay {
+                Image(systemName: "plus")
+                    .font(.system(size: 34 * scale, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    // Centers it on the folder's body, below the tab.
+                    .offset(y: 10 * scale)
+            }
+            .padding(.horizontal, .spacing(.nano))
+
+            Text("Do Zero")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, .spacing(.medium))
+        }
+        .contentShape(.rect)
+    }
 }
 
-struct CreateFolderCell_Previews: PreviewProvider {
+// MARK: - Preview
 
-    static var previews: some View {
-        CreateFolderCell()
-    }
-
+#Preview {
+    CreateFolderCell()
+        .frame(width: 180)
 }

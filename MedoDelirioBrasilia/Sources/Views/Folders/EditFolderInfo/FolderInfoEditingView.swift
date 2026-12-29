@@ -116,9 +116,10 @@ struct FolderInfoEditingView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(600)) {
                     if viewModel.isEditing {
                         focusedField = .folderName
-                    } else {
+                    } else if viewModel.folder.symbol.isEmpty {
                         focusedField = .symbol
                     }
+                    // A suggested folder comes already filled in, so the keyboard stays out of the way.
                 }
             }
         }

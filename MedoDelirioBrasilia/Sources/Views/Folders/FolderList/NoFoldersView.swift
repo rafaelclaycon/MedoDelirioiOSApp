@@ -7,38 +7,68 @@
 
 import SwiftUI
 
+/// Shown while the user has no folders. Offers a few ready-made ideas, laid out like the real grid.
 struct NoFoldersView: View {
 
-    @Environment(\.usesSidebarLayout) private var usesSidebarLayout
-    
-    private var text: String {
-        if UIDevice.deviceType == .mac {
-            "Clique em Nova Pasta acima para criar uma nova pasta."
-        } else if usesSidebarLayout {
-            "Toque em Nova Pasta acima para criar uma nova pasta."
-        } else {
-            "Toque no + no canto superior direito para criar uma nova pasta."
+    let columns: [GridItem]
+    let onFolderPicked: (UserFolder) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: .spacing(.large)) {
+            Header()
+
+            LazyVGrid(columns: columns, spacing: .spacing(.small)) {
+                ForEach(FolderSuggestion.all) { suggestion in
+                    SuggestionButton(suggestion: suggestion) {
+                        onFolderPicked(suggestion.makeFolder())
+                    }
+                }
+
+                Button {
+                    onFolderPicked(UserFolder.newFolder())
+                } label: {
+                    CreateFolderCell()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Criar pasta do zero")
+            }
+        }
+        .padding(.top, .spacing(.small))
+    }
+}
+
+// MARK: - Subviews
+
+extension NoFoldersView {
+
+    struct Header: View {
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: .spacing(.xxSmall)) {
+                Text("Comece por uma destas")
+                    .font(.title3)
+                    .bold()
+                    .accessibilityAddTraits(.isHeader)
+
+                Text("Pastas deixam seus conteúdos favoritos à mão. Escolha uma, mude o que quiser e salve.")
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    var body: some View {
-        VStack(alignment: .center, spacing: 24) {
-            NoFoldersSymbol()
-            
-            Text("Nenhuma Pasta Criada (Ainda)")
-                .font(.title3)
-                .bold()
-                .multilineTextAlignment(.center)
-            
-            Text("Pastas são uma maneira de organizar conteúdos que você usa com frequência para acesso fácil.")
-                .foregroundColor(.gray)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-            
-            Text(text)
-                .foregroundColor(.gray)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+    struct SuggestionButton: View {
+
+        let suggestion: FolderSuggestion
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                FolderView(folder: suggestion.makeFolder())
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Criar pasta \(suggestion.name)")
         }
     }
 }
@@ -46,5 +76,11 @@ struct NoFoldersView: View {
 // MARK: - Preview
 
 #Preview {
-    NoFoldersView()
+    ScrollView {
+        NoFoldersView(
+            columns: Array(repeating: GridItem(.flexible(), spacing: .spacing(.medium)), count: 2),
+            onFolderPicked: { _ in }
+        )
+        .padding(.horizontal, .spacing(.medium))
+    }
 }

@@ -39,6 +39,12 @@ struct UserFolder: Hashable, Codable, Identifiable {
         return contentCount == 0
     }
 
+    /// Whether this folder only exists in memory so far. `UserFolderRepository` gives every folder
+    /// a real hash when saving it. A `nil` hash means a saved folder from before hashes existed.
+    var isUnsaved: Bool {
+        changeHash?.isEmpty == true
+    }
+
     init(
         id: String = UUID().uuidString,
         symbol: String,
@@ -64,11 +70,15 @@ struct UserFolder: Hashable, Codable, Identifiable {
 
 extension UserFolder {
 
-    static func newFolder() -> UserFolder {
+    static func newFolder(
+        symbol: String = "",
+        name: String = "",
+        backgroundColor: String = Shared.Folders.defaultFolderColor
+    ) -> UserFolder {
         UserFolder(
-            symbol: "",
-            name: "",
-            backgroundColor: Shared.Folders.defaultFolderColor,
+            symbol: symbol,
+            name: name,
+            backgroundColor: backgroundColor,
             changeHash: "", // Has to be set to an actual hash before saving!
             creationDate: .now,
             version: "2" // Supports content sorting

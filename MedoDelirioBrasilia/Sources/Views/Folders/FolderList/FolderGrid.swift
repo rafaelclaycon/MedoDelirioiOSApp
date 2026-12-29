@@ -99,8 +99,10 @@ struct FolderGrid: View {
 
                     Spacer(minLength: 0)
                 } else {
-                    NoFoldersView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    NoFoldersView(columns: columns) { newFolder in
+                        folderForEditing = newFolder
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
 
             case .error(let errorMessage):

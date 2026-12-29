@@ -36,7 +36,7 @@ extension FolderInfoEditingView {
             dismissSheet: @escaping () -> Void
         ) {
             self.folder = folder
-            self.isEditing = !folder.name.isEmpty
+            self.isEditing = !folder.isUnsaved
             self.folderRepository = folderRepository
             self.dismissSheet = dismissSheet
         }
