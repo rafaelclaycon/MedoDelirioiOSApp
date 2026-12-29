@@ -12,6 +12,12 @@ struct AuthorsCoverFlow: View {
 
     let viewModel: AuthorsGrid.ViewModel
     let containerWidth: CGFloat
+    let contentRepository: ContentRepositoryProtocol
+
+    /// Plays the sounds on the back of the covers. Made once the screen shows up, since it
+    /// reads the database.
+    @State private var playable: PlayableContentState?
+    @State private var toast: Toast?
 
     @Environment(\.push) private var push
     @Environment(\.horizontalSizeClass) private var hSizeClass
@@ -26,9 +32,20 @@ struct AuthorsCoverFlow: View {
                 CoverFlowView(
                     items: authors,
                     accessibilityLabel: { "\($0.name), \($0.coverFlowSoundCount)" },
-                    onOpen: { push(GeneralNavigationDestination.authorDetail($0)) },
                     cover: { AuthorCover(id: $0.id, name: $0.name, photo: $0.photo) },
-                    caption: { AuthorCoverCaption(name: $0.name, soundCount: $0.coverFlowSoundCount) }
+                    caption: { AuthorCoverCaption(name: $0.name, soundCount: $0.coverFlowSoundCount) },
+                    back: { author, close in
+                        if let playable {
+                            AuthorCoverBack(
+                                author: author,
+                                contentRepository: contentRepository,
+                                playable: playable,
+                                toast: $toast,
+                                onOpen: { push(GeneralNavigationDestination.authorDetail(author)) },
+                                onClose: close
+                            )
+                        }
+                    }
                 )
                 // A new order starts over from its first author.
                 .id(viewModel.sortOption)
@@ -43,7 +60,17 @@ struct AuthorsCoverFlow: View {
         .onChange(of: viewModel.sortOption) {
             viewModel.onAuthorSortingChanged()
         }
+        .topToast($toast)
         .onAppear {
+            if playable == nil {
+                playable = PlayableContentState(
+                    contentRepository: contentRepository,
+                    contentFileManager: ContentFileManager(),
+                    analyticsService: AnalyticsService(),
+                    screen: .authorsCoverFlow,
+                    toast: $toast
+                )
+            }
             viewModel.onViewAppeared(viewWidth: containerWidth, horizontalSizeClass: hSizeClass)
         }
     }
@@ -52,7 +79,11 @@ struct AuthorsCoverFlow: View {
 private extension Author {
 
     var coverFlowSoundCount: String {
-        soundCount == 1 ? "1 som" : "\(soundCount ?? 0) sons"
+        Self.coverFlowSoundCount(soundCount ?? 0)
+    }
+
+    static func coverFlowSoundCount(_ count: Int) -> String {
+        count == 1 ? "1 som" : "\(count) sons"
     }
 }
 
@@ -92,5 +123,71 @@ private struct AuthorCoverCaption: View {
         }
         .lineLimit(1)
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Back
+
+/// The author's sounds, to play right there.
+private struct AuthorCoverBack: View {
+
+    let author: Author
+    let contentRepository: ContentRepositoryProtocol
+    let playable: PlayableContentState
+    @Binding var toast: Toast?
+    let onOpen: () -> Void
+    let onClose: () -> Void
+
+    @State private var sounds: [AnyEquatableMedoContent] = []
+    @State private var hasLoaded = false
+
+    var body: some View {
+        CoverFlowBack(
+            title: author.name,
+            subtitle: hasLoaded ? Author.coverFlowSoundCount(sounds.count) : " ",
+            openTitle: "Ver Autor",
+            onOpen: onOpen,
+            onClose: onClose
+        ) {
+        } content: {
+            if hasLoaded, sounds.isEmpty {
+                NoSoundsView()
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(sounds.enumerated(), id: \.element.id) { index, sound in
+                            CoverFlowTrackRow(
+                                number: index + 1,
+                                detail: sound.duration.minuteSecondFormattedPretty,
+                                status: playable.nowPlayingKeeper.contains(sound.id) ? .playing : .idle,
+                                action: { playOrStop(sound) }
+                            ) {
+                                TitleText(sound.title)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .playableContentUI(state: playable, toast: $toast)
+        .onAppear(perform: load)
+    }
+
+    /// The same sounds, in the same order, as the author's own screen.
+    private func load() {
+        sounds = (try? contentRepository.content(
+            by: author.id,
+            UserSettings().getShowExplicitContent(),
+            .dateAddedDescending
+        )) ?? []
+        hasLoaded = true
+    }
+
+    private func playOrStop(_ sound: AnyEquatableMedoContent) {
+        if playable.nowPlayingKeeper.contains(sound.id) {
+            playable.stopPlayback()
+        } else {
+            playable.play(sound)
+        }
     }
 }

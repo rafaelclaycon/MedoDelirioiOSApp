@@ -50,4 +50,15 @@ struct CoverFlowLayoutTests {
         #expect(layout.stageHeight < size.height - 100)
         #expect(layout.side <= size.width / 2)
     }
+
+    @Test("The back of a cover is never smaller than the cover and stays inside the window", arguments: [
+        CGSize(width: 1_194, height: 760),
+        CGSize(width: 834, height: 1_050),
+        CGSize(width: 700, height: 420)
+    ])
+    func test_backSide(size: CGSize) {
+        let backSide = CoverFlowLayout.backSide(fitting: size)
+        #expect(backSide >= CoverFlowLayout(fitting: size).side)
+        #expect(backSide < min(size.width, size.height))
+    }
 }

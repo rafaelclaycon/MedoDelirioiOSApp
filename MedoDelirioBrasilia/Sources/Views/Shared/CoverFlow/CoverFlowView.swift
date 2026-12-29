@@ -9,21 +9,33 @@ import SwiftUI
 
 /// Covers side by side in 3D, with the selected one facing the front, like the iPod had for
 /// albums. Swipe, tap a cover on the side, drag the scrubber or use the arrow keys to browse.
-/// Tapping the center cover opens it.
+/// Tapping the center cover turns it around, to show `back`.
 ///
 /// Meant for a black background, see `coverFlowStage(isActive:)`.
-struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
+struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View, Back: View>: View {
 
     let items: [Item]
     let accessibilityLabel: (Item) -> String
-    let onOpen: (Item) -> Void
     @ViewBuilder let cover: (Item) -> Cover
     @ViewBuilder let caption: (Item) -> Caption
+    /// Gets the action that turns the cover back.
+    @ViewBuilder let back: (Item, @escaping () -> Void) -> Back
 
     /// The cover at the center. Follows the scrolling, whatever caused it.
     @State private var index = 0
     @State private var scrollPosition = ScrollPosition(idType: Item.ID.self)
+    @State private var flip: Flip?
     @FocusState private var isFocused: Bool
+
+    /// The cover that's turned around. Stays until it's all the way back in its place.
+    private struct Flip {
+        let id: Item.ID
+        var isOpen = true
+    }
+
+    private var isShowingBack: Bool {
+        flip?.isOpen == true
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -31,6 +43,8 @@ struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let layout = CoverFlowLayout(fitting: geometry.size, turnsCovers: !reduceMotion)
+
             VStack(spacing: .spacing(.large)) {
                 Spacer(minLength: 0)
 
@@ -38,22 +52,25 @@ struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
                     items: items,
                     centerIndex: $index,
                     scrollPosition: $scrollPosition,
-                    layout: CoverFlowLayout(fitting: geometry.size, turnsCovers: !reduceMotion),
+                    layout: layout,
                     width: geometry.size.width,
                     onTap: { tappedIndex in
                         if tappedIndex == index {
-                            onOpen(items[tappedIndex])
+                            showBack(ofCoverAt: tappedIndex)
                         } else {
                             select(tappedIndex)
                         }
                     },
+                    flippedID: flip?.id,
+                    showsFlippedReflection: !isShowingBack,
                     cover: cover
                 )
+                .anchorPreference(key: StageBoundsKey.self, value: .bounds) { $0 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(items.indices.contains(index) ? accessibilityLabel(items[index]) : "")
                 .accessibilityValue("\(index + 1) de \(items.count)")
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { open(index) }
+                .accessibilityAction { showBack(ofCoverAt: index) }
                 .accessibilityAdjustableAction { direction in
                     switch direction {
                     case .increment: select(index + 1)
@@ -65,6 +82,7 @@ struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
                 if items.indices.contains(index) {
                     caption(items[index])
                         .padding(.horizontal, .spacing(.xLarge))
+                        .opacity(isShowingBack ? 0 : 1)
                 }
 
                 if items.count > 1 {
@@ -73,11 +91,41 @@ struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
                     }
                     .frame(maxWidth: 420)
                     .padding(.horizontal, .spacing(.xLarge))
+                    .opacity(isShowingBack ? 0 : 1)
                 }
 
                 Spacer(minLength: 0)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .accessibilityHidden(isShowingBack)
+            .overlay {
+                // Dims the other covers, and a tap anywhere around the back closes it.
+                Color.black
+                    .opacity(isShowingBack ? 0.6 : 0)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(flip != nil)
+                    .onTapGesture(perform: hideBack)
+                    .accessibilityHidden(true)
+            }
+            .animation(.smooth(duration: 0.4), value: isShowingBack)
+            .overlayPreferenceValue(StageBoundsKey.self) { bounds in
+                if let bounds, let flip, let item = items.first(where: { $0.id == flip.id }) {
+                    let stage = geometry[bounds]
+
+                    CoverFlowFlip(
+                        isOpen: flip.isOpen,
+                        coverSide: layout.side,
+                        coverCenter: CGPoint(x: stage.midX, y: stage.minY + layout.side / 2),
+                        containerSize: geometry.size,
+                        onClosed: { self.flip = nil }
+                    ) {
+                        cover(item)
+                    } back: {
+                        back(item, hideBack)
+                    }
+                    .accessibilityAction(.escape, hideBack)
+                }
+            }
         }
         .focusable()
         .focused($isFocused)
@@ -91,7 +139,12 @@ struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
             return .handled
         }
         .onKeyPress(.return) {
-            open(index)
+            isShowingBack ? hideBack() : showBack(ofCoverAt: index)
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            guard isShowingBack else { return .ignored }
+            hideBack()
             return .handled
         }
         .onAppear {
@@ -99,6 +152,9 @@ struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
         }
         // A filter or a sync can change the items: stays on the same one if it's still there.
         .onChange(of: items.map(\.id)) { oldIDs, newIDs in
+            if let flip, !newIDs.contains(flip.id) {
+                self.flip = nil
+            }
             guard !newIDs.isEmpty else { return }
             let isAtStart = index == 0
             let currentID = oldIDs.indices.contains(index) ? oldIDs[index] : nil
@@ -110,15 +166,29 @@ struct CoverFlowView<Item: Identifiable, Cover: View, Caption: View>: View {
     // MARK: - Actions
 
     private func select(_ index: Int) {
-        guard items.indices.contains(index) else { return }
+        guard items.indices.contains(index), flip == nil else { return }
         withAnimation(.smooth) {
             scrollPosition.scrollTo(id: items[index].id, anchor: .center)
         }
     }
 
-    private func open(_ index: Int) {
-        guard items.indices.contains(index) else { return }
-        onOpen(items[index])
+    private func showBack(ofCoverAt index: Int) {
+        guard items.indices.contains(index), flip == nil else { return }
+        flip = Flip(id: items[index].id)
+    }
+
+    private func hideBack() {
+        flip?.isOpen = false
+    }
+}
+
+/// Where the covers are, for the flip to start right over the center one.
+private struct StageBoundsKey: PreferenceKey {
+
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 
@@ -134,6 +204,9 @@ private struct CoverFlowStage<Item: Identifiable, Cover: View>: View {
     let layout: CoverFlowLayout
     let width: CGFloat
     let onTap: (Int) -> Void
+    /// Its cover isn't drawn here, `CoverFlowFlip` has it.
+    let flippedID: Item.ID?
+    let showsFlippedReflection: Bool
     let cover: (Item) -> Cover
 
     private let coordinateSpaceName = "coverFlowStage"
@@ -142,7 +215,11 @@ private struct CoverFlowStage<Item: Identifiable, Cover: View>: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(items.enumerated(), id: \.element.id) { index, item in
-                    ReflectedCover(side: layout.side) {
+                    ReflectedCover(
+                        side: layout.side,
+                        showsCover: item.id != flippedID,
+                        showsReflection: item.id != flippedID || showsFlippedReflection
+                    ) {
                         cover(item)
                     }
                     .contentShape(Rectangle())
@@ -210,11 +287,16 @@ private struct ScrollState: Equatable {
 private struct ReflectedCover<Cover: View>: View {
 
     let side: CGFloat
+    var showsCover = true
+    var showsReflection = true
     @ViewBuilder let cover: Cover
 
     var body: some View {
         VStack(spacing: 0) {
             square
+                .opacity(showsCover ? 1 : 0)
+                // On or off at once: the flip takes its place, and fading would show both.
+                .animation(nil, value: showsCover)
 
             square
                 .scaleEffect(y: -1)
@@ -234,6 +316,7 @@ private struct ReflectedCover<Cover: View>: View {
                     // Past the edges, or they show as bright hairlines once turned.
                     .padding([.horizontal, .bottom], -1)
                 }
+                .opacity(showsReflection ? 1 : 0)
                 .allowsHitTesting(false)
         }
     }
@@ -376,12 +459,23 @@ private struct CoverFlowStageModifier: ViewModifier {
     return CoverFlowView(
         items: (0..<40).map(Album.init),
         accessibilityLabel: { "Capa \($0.id)" },
-        onOpen: { _ in },
         cover: { album in
             Color(hue: Double(album.id) / 40, saturation: 0.7, brightness: 0.8)
         },
         caption: { album in
             Text("Capa \(album.id)")
+        },
+        back: { album, close in
+            CoverFlowBack(title: "Capa \(album.id)", subtitle: "3 faixas", openTitle: "Abrir", onOpen: {}, onClose: close) {
+            } content: {
+                ScrollView {
+                    ForEach(1..<4) { number in
+                        CoverFlowTrackRow(number: number, detail: "3:00", status: .idle, action: {}) {
+                            Text("Faixa \(number)")
+                        }
+                    }
+                }
+            }
         }
     )
     .coverFlowStage(isActive: true)

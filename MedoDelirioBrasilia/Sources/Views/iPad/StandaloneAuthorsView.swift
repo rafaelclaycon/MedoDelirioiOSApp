@@ -9,6 +9,8 @@ import SwiftUI
 
 struct StandaloneAuthorsView: View {
 
+    let contentRepository: ContentRepositoryProtocol
+
     @State private var authorSortOption: Int = UserSettings().authorSortOption()
     @State private var authorGridViewModel: AuthorsGrid.ViewModel = AuthorsGrid.ViewModel(
         authorService: AuthorService(database: LocalDatabase.shared),
@@ -23,7 +25,8 @@ struct StandaloneAuthorsView: View {
                 if isCoverFlowOn {
                     AuthorsCoverFlow(
                         viewModel: authorGridViewModel,
-                        containerWidth: geometry.size.width
+                        containerWidth: geometry.size.width,
+                        contentRepository: contentRepository
                     )
                 } else {
                     ScrollView {
@@ -54,5 +57,5 @@ struct StandaloneAuthorsView: View {
 }
 
 #Preview {
-    StandaloneAuthorsView()
+    StandaloneAuthorsView(contentRepository: FakeContentRepository())
 }

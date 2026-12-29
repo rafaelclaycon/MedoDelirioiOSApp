@@ -16,4 +16,5 @@ enum ContentGridScreen: String {
     case standaloneFavoritesView = "StandaloneFavoritesView"
     case searchResultsView = "SearchResultsView"
     case anniversaryView = "AnniversaryView"
+    case authorsCoverFlow = "AuthorsCoverFlow"
 }

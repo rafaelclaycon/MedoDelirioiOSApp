@@ -41,6 +41,13 @@ nonisolated struct CoverFlowLayout: Equatable, Sendable {
 
     var stageHeight: CGFloat { side * (1 + Self.reflectionRatio) }
 
+    /// The side of a cover turned around, which grows to fit a list. A square like the cover,
+    /// so it doesn't change shape as it turns.
+    static func backSide(fitting size: CGSize) -> CGFloat {
+        let margin: CGFloat = .spacing(.medium)
+        return max(min(size.width - 2 * margin, size.height - 2 * margin, 580), minimumSide)
+    }
+
     /// Puts the first and the last covers at the center when scrolled all the way.
     func horizontalMargin(containerWidth: CGFloat) -> CGFloat {
         max((containerWidth - slotWidth) / 2, 0)

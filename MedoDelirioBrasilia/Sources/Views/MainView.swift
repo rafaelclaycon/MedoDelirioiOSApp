@@ -607,7 +607,7 @@ struct MainView: View {
 
             Tab(Shared.TabInfo.name(.groupedByAuthor), systemImage: Shared.TabInfo.symbol(.groupedByAuthor), value: .authors) {
                 NavigationStack(path: $authorsPath) {
-                    StandaloneAuthorsView()
+                    StandaloneAuthorsView(contentRepository: contentRepository)
                         .navigationDestination(for: GeneralNavigationDestination.self) { screen in
                             GeneralRouter(destination: screen, contentRepository: contentRepository)
                         }
