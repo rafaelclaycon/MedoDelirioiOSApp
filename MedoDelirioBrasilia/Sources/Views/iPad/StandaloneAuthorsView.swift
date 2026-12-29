@@ -15,18 +15,33 @@ struct StandaloneAuthorsView: View {
         userSettings: UserSettings(),
         sortOption: UserSettings().authorSortOption()
     )
+    @State private var isCoverFlowOn = false
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
-                AuthorsGrid(
-                    viewModel: authorGridViewModel,
-                    containerWidth: geometry.size.width
-                )
-                .padding(.horizontal, .spacing(.medium))
+            ZStack {
+                if isCoverFlowOn {
+                    AuthorsCoverFlow(
+                        viewModel: authorGridViewModel,
+                        containerWidth: geometry.size.width
+                    )
+                } else {
+                    ScrollView {
+                        AuthorsGrid(
+                            viewModel: authorGridViewModel,
+                            containerWidth: geometry.size.width
+                        )
+                        .padding(.horizontal, .spacing(.medium))
+                    }
+                }
             }
             .navigationTitle(Text("Autores"))
+            .coverFlowStage(isActive: isCoverFlowOn)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    CoverFlowToggle(isOn: $isCoverFlowOn, regularSymbol: "square.grid.2x2")
+                }
+
                 AuthorToolbarOptionsView(
                     authorSortOption: $authorSortOption,
                     onSortingChangedAction: {

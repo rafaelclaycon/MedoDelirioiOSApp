@@ -21,6 +21,7 @@ struct EpisodesView: View {
     @Environment(TranscriptDownloadService.self) private var transcriptService
     @Environment(\.push) private var push
     @Environment(\.horizontalSizeClass) private var hSizeClass
+    @Environment(\.usesSidebarLayout) private var usesSidebarLayout
 
     @State private var viewModel = ViewModel(episodesService: EpisodesService.shared)
     @State private var selectedFilter: EpisodeFilterOption = .all
@@ -28,11 +29,18 @@ struct EpisodesView: View {
     @State private var sortAscending = false
     @State private var showEpisodeNotificationsBanner = true
     @State private var showNotificationSettings = false
+    @State private var isCoverFlowOn = false
 
     @AppStorage(FeatureFlag.episodeCollections.rawValue) private var isCollectionsEnabled = false
 
     private var filterOptions: [EpisodeFilterOption] {
         isCollectionsEnabled ? EpisodeFilterOption.allCases : EpisodeFilterOption.allCases.filter { $0 != .collections }
+    }
+
+    /// Cover flow is for the iPad's sidebar layout only: an iPad window made narrow goes back
+    /// to the list, and to the covers when it's wide again. Collections have covers already.
+    private var showsCoverFlow: Bool {
+        isCoverFlowOn && usesSidebarLayout && selectedFilter != .collections
     }
 
     // MARK: - View Body
@@ -83,6 +91,13 @@ struct EpisodesView: View {
                             )
                         } else if filtered.isEmpty {
                             emptyStateForFilter(selectedFilter)
+                        } else if showsCoverFlow {
+                            EpisodesCoverFlow(
+                                episodes: filtered,
+                                repeatedArtwork: EpisodeCover.repeatedArtwork(in: episodes)
+                            )
+                            // A new order starts over from its first episode.
+                            .id(sortAscending)
                         } else if geometry.size.width >= Self.gridMinimumWidth {
                             episodeGrid(filtered: filtered, totalCount: episodes.count)
                         } else {
@@ -139,6 +154,7 @@ struct EpisodesView: View {
             }
         }
         .navigationTitle("Episódios")
+        .coverFlowStage(isActive: showsCoverFlow)
         .sheet(isPresented: $showNotificationSettings, onDismiss: {
             badgeStore.recompute()
         }) {
@@ -158,6 +174,12 @@ struct EpisodesView: View {
 
             // Neither filtering nor sorting applies to the collections themselves.
             if selectedFilter != .collections {
+                if usesSidebarLayout {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        CoverFlowToggle(isOn: $isCoverFlowOn, regularSymbol: "list.bullet")
+                    }
+                }
+
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         ForEach(EpisodePlaybackStateFilter.allCases, id: \.self) { state in
