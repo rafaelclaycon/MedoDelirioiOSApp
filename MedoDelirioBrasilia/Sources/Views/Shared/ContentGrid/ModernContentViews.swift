@@ -30,7 +30,7 @@ struct ModernContent {
             guard !isHighlighted else {
                 return .black
             }
-            return colorScheme == .dark ? color : color.darkened(by: 0.5)
+            return colorScheme == .dark ? color : color.mix(with: .black, by: isPlaying ? 0.7 : 0.5)
         }
 
         var body: some View {
@@ -76,19 +76,39 @@ struct ModernContent {
         let cornerRadius: CGFloat
         let isFavorite: Bool
         var isSelected: Bool = false
+        var isPlaying: Bool = false
 
         @Environment(\.colorScheme) private var colorScheme
 
+        private var fill: AnyShapeStyle {
+            guard colorScheme != .dark else {
+                return AnyShapeStyle(color.opacity(0.33))
+            }
+            return isPlaying
+                // The shadow along the top edge makes the button look pressed.
+                ? AnyShapeStyle(bottomLight(from: 0.42, to: 0.12).shadow(.inner(color: .black.opacity(0.35), radius: 5, y: 3)))
+                : AnyShapeStyle(bottomLight(from: 0.78, to: 0.48))
+        }
+
+        /// Light mode's look: light coming from the bottom center, given as how much white goes into
+        /// the color there and at the top. It fades over the button's full height but only half of it
+        /// fits sideways, so the bottom corners end up halfway between the two.
+        private func bottomLight(from bottomWhite: Double, to topWhite: Double) -> EllipticalGradient {
+            EllipticalGradient(
+                colors: [color.mix(with: .white, by: bottomWhite), color.mix(with: .white, by: topWhite)],
+                center: .bottom,
+                startRadiusFraction: 0,
+                endRadiusFraction: 1
+            )
+        }
+
         var body: some View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(
-                    colorScheme == .dark ?
-                    color.opacity(0.33) : color.darkened(by: 0.3).opacity(0.2)
-                )
+                .fill(fill)
                 .overlay {
                     RoundedRectangle(cornerRadius: cornerRadius)
                         .stroke(
-                            isSelected ? .blue : isFavorite ? Color.red.opacity(0.7) : color.opacity(colorScheme == .dark ? 1 : 0.7),
+                            isSelected ? .blue : isFavorite ? Color.red.opacity(0.7) : color,
                             lineWidth: isSelected ? 3 : isFavorite ? 2 : 1
                         )
                 }
@@ -170,6 +190,11 @@ extension ModernContent {
             }
         }
 
+        /// Regular buttons in light mode already look pressed from their fill while playing.
+        private var needsPressedOverlay: Bool {
+            currentMode == .playing && (colorScheme == .dark || background == .highlighted)
+        }
+
         private var subtitle: String {
             if currentMode == .playing {
                 return timeRemaining.minuteSecondFormatted
@@ -202,7 +227,8 @@ extension ModernContent {
                             color: content.primaryColor,
                             cornerRadius: shapeCornerRadius,
                             isFavorite: favorites.contains(content.id),
-                            isSelected: currentMode == .selected
+                            isSelected: currentMode == .selected,
+                            isPlaying: currentMode == .playing
                         )
                     case .highlighted:
                         RoundedRectangle(cornerRadius: shapeCornerRadius, style: .continuous)
@@ -286,7 +312,7 @@ extension ModernContent {
                 }
             }
             .overlay {
-                if currentMode == .playing {
+                if needsPressedOverlay {
                     // Inner shadow: dark top edge fading to clear, with a faint
                     // bottom highlight — the classic physical "pressed button" look.
                     RoundedRectangle(cornerRadius: shapeCornerRadius, style: .continuous)
