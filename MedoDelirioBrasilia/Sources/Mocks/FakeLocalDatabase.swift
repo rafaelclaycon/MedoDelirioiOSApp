@@ -176,7 +176,7 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     }
 
     func sounds(allowSensitive: Bool) throws -> [Sound] {
-        []
+        allowSensitive ? sounds : sounds.filter { !$0.isOffensive }
     }
 
     func contentExists(withId contentId: String) throws -> Bool {
@@ -292,7 +292,7 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     }
 
     func songs(allowSensitive: Bool) throws -> [Song] {
-        []
+        allowSensitive ? songs : songs.filter { !$0.isOffensive }
     }
 
     // MusicGenre
