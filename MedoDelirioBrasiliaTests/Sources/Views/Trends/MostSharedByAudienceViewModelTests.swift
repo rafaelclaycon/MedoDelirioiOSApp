@@ -12,35 +12,392 @@ struct MostSharedByAudienceViewModelTests {
 
     // MARK: - Helpers
 
-    @MainActor
-    private final class EmptyTrendsService: TrendsServiceProtocol {
-
-        func shareCountStats(for contentType: TrendsContentType, in timeInterval: TrendsTimeInterval) async throws -> [TopChartItem] { [] }
-        func playCountStats(for contentType: TrendsContentType, in timeInterval: TrendsTimeInterval) async throws -> [TopChartItem] { [] }
-        func episodePlayStats(in timeInterval: TrendsTimeInterval) async throws -> [TopChartItem] { [] }
-        func top3Content() async throws -> [AnyEquatableMedoContent] { [] }
-        func top3Reactions() async throws -> [Reaction] { [] }
-        func reactionsStats() async throws -> [TopChartReaction] { [] }
-        func top10SoundsSharedByTheUser() -> [TopChartItem]? { nil }
-        func sendUserPersonalTrendsToServerIfEnabled() async {}
-    }
+    private enum TestError: Error { case boom }
 
     private func makeSUT(
+        trendsService: FakeTrendsService = FakeTrendsService(),
+        apiClient: FakeAPIClient = FakeAPIClient(),
         content: [AnyEquatableMedoContent] = [],
-        userSettings: FakeUserSettings = FakeUserSettings()
+        userSettings: FakeUserSettings = FakeUserSettings(),
+        sendPendingShares: @escaping () async -> Void = {}
     ) -> MostSharedByAudienceView.ViewModel {
         let contentRepository = FakeContentRepository()
         contentRepository.content = content
         return MostSharedByAudienceView.ViewModel(
-            trendsService: EmptyTrendsService(),
+            trendsService: trendsService,
             contentRepository: contentRepository,
             userSettings: userSettings,
-            apiClient: FakeAPIClient(),
-            sendPendingShares: {}
+            apiClient: apiClient,
+            sendPendingShares: sendPendingShares
         )
     }
 
-    // MARK: - Pull to refresh
+    private func item(_ id: String, _ name: String = "Som") -> TopChartItem {
+        TopChartItem(
+            id: id,
+            rankNumber: "1",
+            contentId: id,
+            contentName: name,
+            contentAuthorId: "a1",
+            contentAuthorName: "Autor",
+            shareCount: 10
+        )
+    }
+
+    private func reaction(_ id: String) -> TopChartReaction {
+        TopChartReaction(id: id, position: "1", reaction: .greetingsMock, description: "d")
+    }
+
+    // MARK: - Loading everything
+
+    @Test
+    func onPullToRefresh_whenServerAvailable_loadsAllFourLists() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("s1")]
+        service.episodeResults = [item("e1")]
+        service.reactionResults = [reaction("r1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onPullToRefreshLists()
+
+        #expect(sut.soundsState == .loaded([item("s1")]))
+        #expect(sut.songsState == .loaded([item("s1")]))
+        #expect(sut.episodesState == .loaded([item("e1")]))
+        #expect(sut.reactionsState == .loaded([reaction("r1")]))
+    }
+
+    @Test
+    func onPullToRefresh_callsSendPendingSharesOnce() async {
+        var sharesSent = 0
+        let sut = makeSUT(sendPendingShares: { sharesSent += 1 })
+
+        await sut.onPullToRefreshLists()
+
+        #expect(sharesSent == 1)
+    }
+
+    @Test
+    func loadAll_whenServerUnavailable_setsErrorStatesAndShowsAlert() async {
+        let service = FakeTrendsService()
+        let apiClient = FakeAPIClient()
+        apiClient.serverShouldBeUnavailable = true
+        var sharesSent = 0
+        let sut = makeSUT(trendsService: service, apiClient: apiClient, sendPendingShares: { sharesSent += 1 })
+
+        await sut.onPullToRefreshLists()
+
+        #expect(sut.soundsState == .error(""))
+        #expect(sut.songsState == .error(""))
+        #expect(sut.episodesState == .error(""))
+        #expect(sut.showAlert)
+        #expect(sut.alertTitle == "Servidor Indisponível")
+        // The rankings are never requested and pending shares are never flushed.
+        #expect(service.shareCountCalls.isEmpty)
+        #expect(sharesSent == 0)
+    }
+
+    // MARK: - View appeared
+
+    @Test
+    func onViewAppeared_whenStillLoading_loadsAllAndDonatesActivity() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("s1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onViewAppeared()
+
+        #expect(sut.soundsState == .loaded([item("s1")]))
+        #expect(sut.currentActivity != nil)
+    }
+
+    @Test
+    func onViewAppeared_whenAlreadyLoadedAndFresh_doesNotReload() async {
+        let service = FakeTrendsService()
+        let sut = makeSUT(trendsService: service)
+        sut.soundsState = .loaded([])
+        sut.soundsLastCheckDate = .now
+
+        await sut.onViewAppeared()
+
+        #expect(service.shareCountCalls.isEmpty)
+    }
+
+    @Test
+    func onViewAppeared_whenLoadedButStale_reloads() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("fresh")]
+        let sut = makeSUT(trendsService: service)
+        sut.soundsState = .loaded([])
+        sut.soundsLastCheckDate = Date(timeIntervalSince1970: 0)
+
+        await sut.onViewAppeared()
+
+        #expect(sut.soundsState == .loaded([item("fresh")]))
+    }
+
+    // MARK: - Scene phase
+
+    @Test
+    func onScenePhaseChanged_whenInactive_doesNotReload() async {
+        let service = FakeTrendsService()
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onScenePhaseChanged(isNewPhaseActive: false)
+
+        #expect(service.shareCountCalls.isEmpty)
+    }
+
+    @Test
+    func onScenePhaseChanged_whenActiveAndStale_reloads() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("s1")]
+        let sut = makeSUT(trendsService: service)
+        sut.soundsLastCheckDate = Date(timeIntervalSince1970: 0)
+
+        await sut.onScenePhaseChanged(isNewPhaseActive: true)
+
+        #expect(sut.soundsState == .loaded([item("s1")]))
+    }
+
+    @Test
+    func onScenePhaseChanged_whenActiveButFresh_doesNotReload() async {
+        let service = FakeTrendsService()
+        let sut = makeSUT(trendsService: service)
+        sut.soundsLastCheckDate = .now
+
+        await sut.onScenePhaseChanged(isNewPhaseActive: true)
+
+        #expect(service.shareCountCalls.isEmpty)
+    }
+
+    // MARK: - Sounds list
+
+    @Test
+    func onSoundsRetry_whenSuccessful_loadsAndMarksCheckedJustNow() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("s1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onSoundsRetrySelected()
+
+        #expect(sut.soundsState == .loaded([item("s1")]))
+        #expect(sut.soundsLastCheckString.contains("agora mesmo"))
+    }
+
+    @Test
+    func onSoundsRetry_whenItFails_setsErrorState() async {
+        let service = FakeTrendsService()
+        service.shareCountError = TestError.boom
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onSoundsRetrySelected()
+
+        guard case .error = sut.soundsState else {
+            Issue.record("Expected an error state, got \(sut.soundsState)")
+            return
+        }
+    }
+
+    @Test
+    func onSoundsRetry_whenMetricIsPlays_usesPlayCountStats() async {
+        let service = FakeTrendsService()
+        service.playCountResults = [item("p1")]
+        let sut = makeSUT(trendsService: service)
+        sut.soundsMetric = .plays
+
+        await sut.onSoundsRetrySelected()
+
+        #expect(sut.soundsState == .loaded([item("p1")]))
+        #expect(!service.playCountCalls.isEmpty)
+        #expect(service.shareCountCalls.isEmpty)
+    }
+
+    // MARK: - Songs list
+
+    @Test
+    func onSongsRetry_whenSuccessful_loads() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("song1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onSongsRetrySelected()
+
+        #expect(sut.songsState == .loaded([item("song1")]))
+    }
+
+    @Test
+    func onSongsRetry_whenItFails_setsErrorState() async {
+        let service = FakeTrendsService()
+        service.shareCountError = TestError.boom
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onSongsRetrySelected()
+
+        guard case .error = sut.songsState else {
+            Issue.record("Expected an error state, got \(sut.songsState)")
+            return
+        }
+    }
+
+    // MARK: - Episodes list
+
+    @Test
+    func onEpisodesRetry_whenSuccessful_loads() async {
+        let service = FakeTrendsService()
+        service.episodeResults = [item("e1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onEpisodesRetrySelected()
+
+        #expect(sut.episodesState == .loaded([item("e1")]))
+        #expect(service.episodeCalls.count == 1)
+    }
+
+    @Test
+    func onEpisodesRetry_whenItFails_setsErrorState() async {
+        let service = FakeTrendsService()
+        service.episodeError = TestError.boom
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onEpisodesRetrySelected()
+
+        guard case .error = sut.episodesState else {
+            Issue.record("Expected an error state, got \(sut.episodesState)")
+            return
+        }
+    }
+
+    // MARK: - Reactions grid
+
+    @Test
+    func onReloadPopularReactions_whenSuccessful_loads() async {
+        let service = FakeTrendsService()
+        service.reactionResults = [reaction("r1"), reaction("r2")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onReloadPopularReactionsSelected()
+
+        #expect(sut.reactionsState == .loaded([reaction("r1"), reaction("r2")]))
+    }
+
+    @Test
+    func onReloadPopularReactions_whenItFails_setsErrorState() async {
+        let service = FakeTrendsService()
+        service.reactionsError = TestError.boom
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onReloadPopularReactionsSelected()
+
+        guard case .error = sut.reactionsState else {
+            Issue.record("Expected an error state, got \(sut.reactionsState)")
+            return
+        }
+    }
+
+    // MARK: - Metric changes
+
+    @Test
+    func onSoundsMetricChanged_whenMetricAvailableForInterval_reloadsList() async {
+        let service = FakeTrendsService()
+        let sut = makeSUT(trendsService: service)
+        sut.soundsMetric = .shares // always available
+        let intervalBefore = sut.soundsTimeInterval
+
+        await sut.onSoundsMetricChanged()
+
+        #expect(!service.shareCountCalls.isEmpty)
+        #expect(sut.soundsTimeInterval == intervalBefore)
+    }
+
+    @Test
+    func onSoundsMetricChanged_whenMetricUnavailableForInterval_switchesToFallbackWithoutLoading() async {
+        let service = FakeTrendsService()
+        let sut = makeSUT(trendsService: service)
+        sut.soundsMetric = .plays
+        sut.soundsTimeInterval = .last24Hours // plays never ranks the last 24 hours
+
+        await sut.onSoundsMetricChanged()
+
+        #expect(sut.soundsTimeInterval == TrendsMetric.plays.fallbackInterval())
+        #expect(service.shareCountCalls.isEmpty)
+        #expect(service.playCountCalls.isEmpty)
+    }
+
+    @Test
+    func onSongsMetricChanged_whenMetricAvailableForInterval_reloadsList() async {
+        let service = FakeTrendsService()
+        let sut = makeSUT(trendsService: service)
+        sut.songsMetric = .shares
+
+        await sut.onSongsMetricChanged()
+
+        #expect(!service.shareCountCalls.isEmpty)
+    }
+
+    @Test
+    func onSongsMetricChanged_whenMetricUnavailableForInterval_switchesToFallbackWithoutLoading() async {
+        let service = FakeTrendsService()
+        let sut = makeSUT(trendsService: service)
+        sut.songsMetric = .plays
+        sut.songsTimeInterval = .last24Hours
+
+        await sut.onSongsMetricChanged()
+
+        #expect(sut.songsTimeInterval == TrendsMetric.plays.fallbackInterval())
+        #expect(service.shareCountCalls.isEmpty)
+        #expect(service.playCountCalls.isEmpty)
+    }
+
+    // MARK: - Time interval changes
+
+    @Test
+    func onSoundsSelectedTimeIntervalChanged_loadsSoundsList() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("s1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onSoundsSelectedTimeIntervalChanged(newTimeInterval: .lastWeek)
+
+        #expect(sut.soundsState == .loaded([item("s1")]))
+    }
+
+    @Test
+    func onSongsSelectedTimeIntervalChanged_loadsSongsList() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("song1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onSongsSelectedTimeIntervalChanged(newTimeInterval: .lastMonth)
+
+        #expect(sut.songsState == .loaded([item("song1")]))
+    }
+
+    @Test
+    func onEpisodesSelectedTimeIntervalChanged_loadsEpisodesList() async {
+        let service = FakeTrendsService()
+        service.episodeResults = [item("e1")]
+        let sut = makeSUT(trendsService: service)
+
+        await sut.onEpisodesSelectedTimeIntervalChanged()
+
+        #expect(sut.episodesState == .loaded([item("e1")]))
+    }
+
+    // MARK: - Last check strings
+
+    @Test
+    func onLastCheckStringUpdatingTimerFired_whenNeverChecked_marksAllUnavailable() {
+        let sut = makeSUT()
+
+        sut.onLastCheckStringUpdatingTimerFired()
+
+        #expect(sut.soundsLastCheckString.hasSuffix("indisponível"))
+        #expect(sut.songsLastCheckString.hasSuffix("indisponível"))
+        #expect(sut.episodesLastCheckString.hasSuffix("indisponível"))
+        #expect(sut.reactionsLastCheckString.hasSuffix("indisponível"))
+    }
+
+    // MARK: - Pull to refresh throttle
 
     @Test
     func onPullToRefresh_whenPulledAgainRightAway_shouldAskToWaitLessThanAMinute() async {
