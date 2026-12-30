@@ -9,6 +9,15 @@
     }
   ],
   "defaultOptions" : {
+    "codeCoverage" : {
+      "targets" : [
+        {
+          "containerPath" : "container:MedoDelirioBrasilia.xcodeproj",
+          "identifier" : "D9625E7928238F9A00080852",
+          "name" : "MedoDelirioBrasilia"
+        }
+      ]
+    },
     "commandLineArgumentEntries" : [
       {
         "argument" : "-SHOW_EXPORT_FOLDERS_OPTION",
