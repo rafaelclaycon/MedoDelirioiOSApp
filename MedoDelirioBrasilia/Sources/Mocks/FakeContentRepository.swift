@@ -33,7 +33,11 @@ final class FakeContentRepository: ContentRepositoryProtocol {
         return content
     }
 
+    /// The arguments the last `favorites(_:_:)` call received.
+    private(set) var lastFavoritesCall: (allowSensitive: Bool, sortOrder: SoundSortOption)?
+
     func favorites(_ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent] {
+        lastFavoritesCall = (allowSensitive, sortOrder)
         if let listContentError { throw listContentError }
         return favoritesContent
     }
