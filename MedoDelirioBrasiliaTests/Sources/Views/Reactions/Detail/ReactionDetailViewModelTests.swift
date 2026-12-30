@@ -14,16 +14,20 @@ struct ReactionDetailViewModelTests {
 
     // MARK: - Helpers
 
+    private struct TestError: Error {}
+
     private func makeSUT(
         reaction: Reaction = Reaction(id: "r1", title: "Risada", image: "img"),
-        service: FakeReactionService = FakeReactionService()
+        service: FakeReactionService = FakeReactionService(),
+        analytics: FakeAnalyticsService = FakeAnalyticsService()
     ) -> ReactionDetailViewModel {
         ReactionDetailViewModel(
             reaction: reaction,
             toast: .constant(nil),
             floatingOptions: .constant(nil),
             contentRepository: FakeContentRepository(),
-            reactionService: service
+            reactionService: service,
+            analyticsService: analytics
         )
     }
 
@@ -118,6 +122,40 @@ struct ReactionDetailViewModelTests {
             return
         }
         #expect(message.isEmpty) // no visible message; the view shows a "removed" state instead
+    }
+
+    @Test func onViewLoaded_whenReactionFetchFailsGenerically_setsErrorAndReportsAnalytics() async {
+        let service = FakeReactionService()
+        service.reactionError = TestError()
+        let analytics = FakeAnalyticsService()
+        let sut = makeSUT(service: service, analytics: analytics)
+
+        await sut.onViewLoaded()
+
+        guard case .error = sut.state else {
+            Issue.record("Expected an error state")
+            return
+        }
+        #expect(sut.reactionNoLongerExists == false) // generic failure, not a removal
+        #expect(analytics.sentEvents.count == 1)
+        #expect(analytics.sentEvents.first?.originatingScreen == "ReactionDetailView")
+        #expect(analytics.sentEvents.first?.action.contains("hadIssueWithReaction") == true)
+        #expect(analytics.sentEvents.first?.action.contains("Risada") == true)
+    }
+
+    @Test func onViewLoaded_whenContentFetchFails_setsErrorAndReportsAnalytics() async {
+        let service = FakeReactionService()
+        service.contentError = TestError() // the reaction loads, its content does not
+        let analytics = FakeAnalyticsService()
+        let sut = makeSUT(service: service, analytics: analytics)
+
+        await sut.onViewLoaded()
+
+        guard case .error = sut.state else {
+            Issue.record("Expected an error state")
+            return
+        }
+        #expect(analytics.sentEvents.map(\.action).filter { $0.contains("hadIssueWithReaction") }.count == 1)
     }
 
     @Test func onContentSortingChanged_fetchesContentWithTheCurrentSortOption() async {
