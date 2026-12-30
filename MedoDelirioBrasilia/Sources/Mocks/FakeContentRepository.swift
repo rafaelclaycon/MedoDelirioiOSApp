@@ -10,6 +10,10 @@ import Foundation
 final class FakeContentRepository: ContentRepositoryProtocol {
 
     var content: [AnyEquatableMedoContent] = []
+    var favoritesContent: [AnyEquatableMedoContent] = []
+    var songsContent: [AnyEquatableMedoContent] = []
+    /// When set, allContent/favorites/songs throw it instead of returning.
+    var listContentError: Error?
     var fakeFavorites: [Favorite] = []
     private var insertedFavorites: [Favorite] = []
     private var deletedFavoriteIds: Set<String> = []
@@ -20,15 +24,18 @@ final class FakeContentRepository: ContentRepositoryProtocol {
     private(set) var lastContentByAuthorCall: (authorId: String, allowSensitive: Bool, sortOrder: SoundSortOption)?
 
     func allContent(_ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent] {
-        content
+        if let listContentError { throw listContentError }
+        return content
     }
-    
+
     func favorites(_ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent] {
-        []
+        if let listContentError { throw listContentError }
+        return favoritesContent
     }
-    
+
     func songs(_ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent] {
-        []
+        if let listContentError { throw listContentError }
+        return songsContent
     }
     
     func content(by authorId: String, _ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent] {
