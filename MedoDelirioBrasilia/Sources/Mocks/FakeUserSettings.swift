@@ -24,7 +24,10 @@ final class FakeUserSettings: UserSettingsProtocol {
         showExplicitContent = newValue
     }
 
+    /// The last value passed to `authorSortOption(_:)`, so tests can check it was persisted.
+    var savedAuthorSortOption: Int?
+
     func authorSortOption(_ newValue: Int) {
-        //
+        savedAuthorSortOption = newValue
     }
 }
