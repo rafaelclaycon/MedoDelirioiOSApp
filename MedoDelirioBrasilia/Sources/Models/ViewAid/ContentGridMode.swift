@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum ContentGridMode: Int {
+public enum ContentGridMode: Int, Sendable {
 
     case regular, selection
 }
