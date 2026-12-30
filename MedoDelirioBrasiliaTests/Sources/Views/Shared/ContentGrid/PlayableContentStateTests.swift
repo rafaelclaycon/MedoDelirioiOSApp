@@ -196,4 +196,157 @@ struct PlayableContentStateTests {
         #expect(analytics.sentEvents.map(\.action) == [action])
         #expect(analytics.sentEvents.map(\.originatingScreen) == ["MainContentView"])
     }
+
+    // MARK: - Helpers (sheets, author, share, redownload)
+
+    @MainActor
+    private final class ToastBox {
+        var toast: Toast?
+        var binding: Binding<Toast?> {
+            Binding(get: { self.toast }, set: { self.toast = $0 })
+        }
+    }
+
+    @MainActor
+    private func makeState(
+        repo: FakeContentRepository = FakeContentRepository(),
+        fileManager: FakeContentFileManager = FakeContentFileManager(),
+        analytics: FakeAnalyticsService = FakeAnalyticsService(),
+        toast: Binding<Toast?> = .constant(nil)
+    ) -> PlayableContentState {
+        PlayableContentState(
+            contentRepository: repo,
+            contentFileManager: fileManager,
+            analyticsService: analytics,
+            screen: .mainContentView,
+            toast: toast
+        )
+    }
+
+    // MARK: - showAuthor
+
+    @MainActor
+    @Test func showAuthor_whenFound_setsAuthorToOpen() {
+        let repo = FakeContentRepository()
+        repo.authorToReturn = Author(id: "a1", name: "Autor")
+        let sut = makeState(repo: repo)
+
+        sut.showAuthor(withId: "a1")
+
+        #expect(sut.authorToOpen?.id == "a1")
+    }
+
+    @MainActor
+    @Test func showAuthor_whenNotFound_leavesAuthorToOpenNil() {
+        let sut = makeState() // fake returns no author
+
+        sut.showAuthor(withId: "missing")
+
+        #expect(sut.authorToOpen == nil)
+    }
+
+    // MARK: - typeForShareAsVideo
+
+    @MainActor
+    @Test func typeForShareAsVideo_withNoSelection_isVideoFromSound() {
+        #expect(makeState().typeForShareAsVideo() == .videoFromSound)
+    }
+
+    @MainActor
+    @Test func typeForShareAsVideo_withSoundSelected_isVideoFromSound() {
+        let sut = makeState()
+        sut.selectedContent = AnyEquatableMedoContent(Sound(id: "s", title: "Som"))
+
+        #expect(sut.typeForShareAsVideo() == .videoFromSound)
+    }
+
+    @MainActor
+    @Test func typeForShareAsVideo_withSongSelected_isVideoFromSong() {
+        let sut = makeState()
+        sut.selectedContent = AnyEquatableMedoContent(Song(id: "s", title: "Música", genreId: "g1", genreName: "Genre"))
+
+        #expect(sut.typeForShareAsVideo() == .videoFromSong)
+    }
+
+    // MARK: - shareRequest(for:)
+
+    @MainActor
+    @Test func shareRequest_yieldsPendingShareOnlyForTheMatchingContent() {
+        let sut = makeState()
+        sut.pendingShare = ShareRequest(items: [], onComplete: { _, _ in })
+        sut.pendingShareContentId = "match"
+
+        #expect(sut.shareRequest(for: "match").wrappedValue != nil)
+        #expect(sut.shareRequest(for: "other").wrappedValue == nil)
+    }
+
+    @MainActor
+    @Test func shareRequest_settingNilClearsThePendingShare() {
+        let sut = makeState()
+        sut.pendingShare = ShareRequest(items: [], onComplete: { _, _ in })
+        sut.pendingShareContentId = "match"
+
+        sut.shareRequest(for: "match").wrappedValue = nil
+
+        #expect(sut.pendingShare == nil)
+        #expect(sut.pendingShareContentId == nil)
+    }
+
+    // MARK: - onDidExitShareAsVideoSheet
+
+    @MainActor
+    @Test func onDidExitShareAsVideoSheet_withNoResult_doesNothing() {
+        let box = ToastBox()
+        let sut = makeState(toast: box.binding) // default result has an empty filepath
+
+        sut.onDidExitShareAsVideoSheet()
+
+        #expect(box.toast == nil)
+    }
+
+    @MainActor
+    @Test func onDidExitShareAsVideoSheet_afterSavingAsVideo_showsToastAndResetsResult() {
+        let box = ToastBox()
+        let sut = makeState(toast: box.binding)
+        sut.shareAsVideoResult = ShareAsVideoResult(
+            videoFilepath: "/tmp/video.mp4",
+            contentId: "c1",
+            exportMethod: .saveAsVideo
+        )
+
+        sut.onDidExitShareAsVideoSheet()
+
+        #expect(box.toast != nil)
+        #expect(sut.shareAsVideoResult.videoFilepath.isEmpty) // reset to avoid reprocessing
+    }
+
+    // MARK: - Redownload
+
+    @MainActor
+    @Test func redownloadContent_onSuccess_downloadsAndShowsToast() async {
+        let box = ToastBox()
+        let fileManager = FakeContentFileManager()
+        let sut = makeState(fileManager: fileManager, toast: box.binding)
+
+        sut.redownloadContent(withId: "s1", ofType: .sound)
+        await letTasksRun()
+
+        #expect(fileManager.downloadedSoundIds == ["s1"])
+        #expect(box.toast != nil)
+        #expect(sut.alertState == nil)
+    }
+
+    @MainActor
+    @Test func redownloadContent_whenDownloadFails_showsTheErrorAlert() async {
+        let box = ToastBox()
+        let fileManager = FakeContentFileManager()
+        fileManager.failingDownloadIds = ["s1"]
+        let sut = makeState(fileManager: fileManager, toast: box.binding)
+
+        sut.redownloadContent(withId: "s1", ofType: .sound)
+        await letTasksRun()
+
+        #expect(box.toast == nil)
+        #expect(sut.alertState?.id == PlayableContentAlert.unableToRedownloadContent.id)
+    }
 }
