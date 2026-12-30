@@ -28,13 +28,16 @@ extension ReactionsView {
         private var currentActivity: NSUserActivity?
 
         private let reactionRepository: ReactionRepositoryProtocol
+        private let analyticsService: AnalyticsServiceProtocol
 
         // MARK: - Initializer
 
         init(
-            reactionRepository: ReactionRepositoryProtocol
+            reactionRepository: ReactionRepositoryProtocol,
+            analyticsService: AnalyticsServiceProtocol = AnalyticsService()
         ) {
             self.reactionRepository = reactionRepository
+            self.analyticsService = analyticsService
         }
     }
 }
@@ -63,7 +66,7 @@ extension ReactionsView.ViewModel {
             try reactionRepository.savePin(reaction: reaction)
             addToPinned(reaction: reaction)
 
-            await AnalyticsService().send(
+            await analyticsService.send(
                 originatingScreen: "ReactionsView",
                 action: "pinnedReaction(\(reaction.title))"
             )
@@ -78,7 +81,7 @@ extension ReactionsView.ViewModel {
             // I decided to reload the entire view because dealing with `position` proved convoluted.
             await loadReactions()
 
-            await AnalyticsService().send(
+            await analyticsService.send(
                 originatingScreen: "ReactionsView",
                 action: "unpinnedReaction(\(reaction.title))"
             )
@@ -127,7 +130,7 @@ extension ReactionsView.ViewModel {
         } catch {
             state = .error(error.localizedDescription)
 
-            await AnalyticsService().send(
+            await analyticsService.send(
                 originatingScreen: "ReactionsView",
                 action: "hadIssueLoadingReactions(\(error.localizedDescription))"
             )
