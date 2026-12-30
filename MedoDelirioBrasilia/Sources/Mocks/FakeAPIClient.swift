@@ -27,6 +27,12 @@ class FakeAPIClient: APIClientProtocol {
     var failPlayLogBatchPostAtIndexes = Set<Int>()
     private var playLogBatchPostCalls = 0
 
+    /// One entry per POST call, so tests can tell how many times each endpoint was hit.
+    var postedUserFolderLogs: [[UserFolderLog]] = []
+    var postedUserFolderContentLogs: [[UserFolderContentLog]] = []
+    var postedUserFolderLogURLs: [URL] = []
+    var postedUserFolderContentLogURLs: [URL] = []
+
     var sound: Sound?
     var song: Song?
     var author: Author?
@@ -113,6 +119,17 @@ class FakeAPIClient: APIClientProtocol {
             }
             postedPlayLogBatches.append(batch)
             postedPlayLogBatchURLs.append(url)
+        }
+        // Gate on the endpoint, not just the element type: an empty array casts
+        // successfully to any array type, so a type check alone would misattribute
+        // an empty folder-logs POST as a content-logs POST.
+        if url.absoluteString.hasSuffix("v1/user-folder-logs"), let logs = body as? [UserFolderLog] {
+            postedUserFolderLogs.append(logs)
+            postedUserFolderLogURLs.append(url)
+        }
+        if url.absoluteString.hasSuffix("v1/user-folder-content-logs"), let logs = body as? [UserFolderContentLog] {
+            postedUserFolderContentLogs.append(logs)
+            postedUserFolderContentLogURLs.append(url)
         }
     }
 
