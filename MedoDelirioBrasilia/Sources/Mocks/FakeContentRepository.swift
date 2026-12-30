@@ -23,6 +23,11 @@ final class FakeContentRepository: ContentRepositoryProtocol {
     var contentByAuthorError: Error?
     private(set) var lastContentByAuthorCall: (authorId: String, allowSensitive: Bool, sortOrder: SoundSortOption)?
 
+    /// Content returned from `content(in:_:_:)`. When `folderContentError` is set, that method throws instead.
+    var folderContent: [AnyEquatableMedoContent] = []
+    var folderContentError: Error?
+    private(set) var lastFolderContentCall: (folderId: String, allowSensitive: Bool, sortOrder: FolderSoundSortOption)?
+
     func allContent(_ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent] {
         if let listContentError { throw listContentError }
         return content
@@ -47,7 +52,9 @@ final class FakeContentRepository: ContentRepositoryProtocol {
     }
     
     func content(in folderId: String, _ allowSensitive: Bool, _ sortOrder: FolderSoundSortOption) throws -> [AnyEquatableMedoContent] {
-        content
+        lastFolderContentCall = (folderId, allowSensitive, sortOrder)
+        if let folderContentError { throw folderContentError }
+        return folderContent
     }
 
     func content(withIds contentIds: [String]) throws -> [AnyEquatableMedoContent] {
