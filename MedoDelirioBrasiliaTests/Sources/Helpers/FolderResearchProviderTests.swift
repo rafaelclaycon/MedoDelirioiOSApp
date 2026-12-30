@@ -263,6 +263,82 @@ extension FolderResearchProviderTests {
     }
 }
 
+// MARK: - sendChanges (the full send cycle, incl. consecutive updates)
+
+extension FolderResearchProviderTests {
+
+    func testSendChanges_firstTimeThenNoFurtherChange_sendsOnceAndDoesNotResend() async throws {
+        var folderA = UserFolder.mockA
+        folderA.changeHash = "v1"
+        localDatabase.folders = [folderA]
+        localDatabase.contentInsideFolder = [
+            .init(userFolderId: folderA.id, contentId: mockContent1)
+        ]
+        userSettings.hasJoinedFolderResearch = true
+        appMemory.hasSentFolderResearchInfo = false // never sent before
+
+        try await sut.sendChanges()
+
+        XCTAssertEqual(repository.addCallCount, 1)
+        XCTAssertEqual(appMemory.folderResearchHashValue?[folderA.id], "v1")
+        XCTAssertTrue(appMemory.hasSentFolderResearchInfo)
+
+        // A second sync with nothing changed must not send again.
+        try await sut.sendChanges()
+
+        XCTAssertEqual(repository.addCallCount, 1)
+    }
+
+    /// Regression guard: after the first send, a change and then ANOTHER change must each
+    /// reach the server. The old bug dropped the second consecutive update because the
+    /// stored hashes weren't advanced after a send.
+    func testSendChanges_consecutiveUpdatesToTheSameFolder_eachOneIsSent() async throws {
+        var folderA = UserFolder.mockA
+        folderA.changeHash = "v1"
+        localDatabase.folders = [folderA]
+        localDatabase.contentInsideFolder = [
+            .init(userFolderId: folderA.id, contentId: mockContent1)
+        ]
+        userSettings.hasJoinedFolderResearch = true
+        appMemory.hasSentFolderResearchInfo = false
+
+        // Initial send.
+        try await sut.sendChanges()
+        XCTAssertEqual(repository.addCallCount, 1)
+
+        // First update: add a sound, bump the folder's hash.
+        localDatabase.contentInsideFolder.append(.init(userFolderId: folderA.id, contentId: mockContent2))
+        localDatabase.folders[0].changeHash = "v2"
+        try await sut.sendChanges()
+        XCTAssertEqual(repository.addCallCount, 2)
+        XCTAssertEqual(repository.addedFoldersPerCall.last?.map(\.id), [folderA.id])
+        XCTAssertEqual(repository.addedContentPerCall.last??.count, 2)
+
+        // Second consecutive update: the one the old bug lost.
+        localDatabase.contentInsideFolder.append(.init(userFolderId: folderA.id, contentId: mockContent3))
+        localDatabase.folders[0].changeHash = "v3"
+        try await sut.sendChanges()
+        XCTAssertEqual(repository.addCallCount, 3)
+        XCTAssertEqual(repository.addedContentPerCall.last??.count, 3)
+
+        // Stored hash advanced to the latest, so a no-op sync afterwards sends nothing.
+        XCTAssertEqual(appMemory.folderResearchHashValue?[folderA.id], "v3")
+        try await sut.sendChanges()
+        XCTAssertEqual(repository.addCallCount, 3)
+    }
+
+    func testSendChanges_whenNotEnrolled_doesNotSend() async throws {
+        var folderA = UserFolder.mockA
+        folderA.changeHash = "v1"
+        localDatabase.folders = [folderA]
+        userSettings.hasJoinedFolderResearch = false
+
+        try await sut.sendChanges()
+
+        XCTAssertEqual(repository.addCallCount, 0)
+    }
+}
+
 extension FolderResearchProviderTests {
 
     private var mockContent1: String {
