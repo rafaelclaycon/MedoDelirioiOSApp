@@ -17,12 +17,24 @@ final class FakeReactionRepository: ReactionRepositoryProtocol {
     var didCallRemovePin = false
 
     var reactions: [Reaction] = []
+    /// What `pinnedReactions(_:)` answers with.
+    var pinnedToReturn: [Reaction] = []
     /// Runs when all reactions are asked for, before answering.
     var onAllReactions: () -> Void = {}
+
+    // Error hooks: when set, the matching method throws instead of succeeding.
+    var allReactionsError: Error?
+    var savePinError: Error?
+    var removePinError: Error?
+
+    // Captured arguments.
+    var savedPin: Reaction?
+    var removedPinId: String?
 
     func allReactions() async throws -> [Reaction] {
         didCallAllReactions = true
         onAllReactions()
+        if let allReactionsError { throw allReactionsError }
         return reactions
     }
 
@@ -38,14 +50,18 @@ final class FakeReactionRepository: ReactionRepositoryProtocol {
 
     func pinnedReactions(_ serverReactions: [Reaction]) async throws -> [Reaction] {
         didCallPinnedReactions = true
-        return []
+        return pinnedToReturn
     }
 
     func savePin(reaction: Reaction) throws {
         didCallSavePin = true
+        savedPin = reaction
+        if let savePinError { throw savePinError }
     }
 
     func removePin(reactionId: String) throws {
         didCallRemovePin = true
+        removedPinId = reactionId
+        if let removePinError { throw removePinError }
     }
 }
