@@ -416,14 +416,19 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
 
     // Pinned Reactions
 
-    func insert(_ pinnedReaction: Reaction) throws {}
+    var pinnedReactionsStore: [Reaction] = []
+
+    func insert(_ pinnedReaction: Reaction) throws {
+        pinnedReactionsStore.append(pinnedReaction)
+    }
 
     func pinnedReactions() throws -> [Reaction] {
-        []
+        pinnedReactionsStore
     }
 
     func delete(reactionId: String) throws {
         didCallDeletePinnedReaction = true
+        pinnedReactionsStore.removeAll { $0.id == reactionId }
     }
 
     // Episode Favorite
