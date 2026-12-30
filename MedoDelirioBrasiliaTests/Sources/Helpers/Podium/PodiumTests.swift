@@ -1,36 +1,31 @@
 @testable import MedoDelirio
-import XCTest
+import Testing
+import Foundation
 
-class PodiumTests: XCTestCase {
+struct PodiumTests {
 
-    var apiClientStub: FakeAPIClient!
-    var databaseStub: FakeLocalDatabase!
-    var sut: Podium!
+    let apiClientStub: FakeAPIClient
+    let databaseStub: FakeLocalDatabase
+    let sut: Podium
 
-    override func setUp() {
-        super.setUp()
-        apiClientStub = .init()
-        apiClientStub.serverPath = "https://example.com/api/"
-        databaseStub = .init()
-        sut = Podium(database: databaseStub, apiClient: apiClientStub)
+    init() {
+        let apiClient = FakeAPIClient()
+        apiClient.serverPath = "https://example.com/api/"
+        let database = FakeLocalDatabase()
+        apiClientStub = apiClient
+        databaseStub = database
+        sut = Podium(database: database, apiClient: apiClient)
     }
 
-    override func tearDown() {
-        sut = nil
-        databaseStub = nil
-        apiClientStub = nil
-        super.tearDown()
-    }
-
-    func test_sendShareCountStatsToServer_whenNoPendingStats_shouldReturnNoStatsToSend() async {
+    @Test func `No pending stats returns nothing to send`() async {
         let result = await sut.sendShareCountStatsToServer()
 
-        XCTAssertEqual(result, .noStatsToSend)
-        XCTAssertTrue(databaseStub.markedShareLogIds.isEmpty)
-        XCTAssertTrue(apiClientStub.shareCountStatsPosted.isEmpty)
+        #expect(result == .noStatsToSend)
+        #expect(databaseStub.markedShareLogIds.isEmpty)
+        #expect(apiClientStub.shareCountStatsPosted.isEmpty)
     }
 
-    func test_sendShareCountStatsToServer_whenAllPostsSucceed_shouldMarkAllSuccessfulLogsAsSent() async {
+    @Test func `All posts succeeding marks every successful log as sent`() async {
         databaseStub.pendingShareStats = [
             PendingShareCountStat(
                 localLogId: "log-1",
@@ -45,13 +40,13 @@ class PodiumTests: XCTestCase {
 
         let result = await sut.sendShareCountStatsToServer()
 
-        XCTAssertEqual(result, .successful)
-        XCTAssertEqual(Set(databaseStub.markedShareLogIds), Set(["log-1", "log-2"]))
-        XCTAssertEqual(apiClientStub.shareCountStatsPosted.count, 2)
-        XCTAssertEqual(apiClientStub.postedBundleIdLogs.count, 1)
+        #expect(result == .successful)
+        #expect(Set(databaseStub.markedShareLogIds) == Set(["log-1", "log-2"]))
+        #expect(apiClientStub.shareCountStatsPosted.count == 2)
+        #expect(apiClientStub.postedBundleIdLogs.count == 1)
     }
 
-    func test_sendShareCountStatsToServer_whenSomePostsFail_shouldMarkOnlySuccessfulLogs() async {
+    @Test func `Some posts failing marks only the successful logs`() async {
         databaseStub.pendingShareStats = [
             PendingShareCountStat(
                 localLogId: "log-1",
@@ -67,14 +62,15 @@ class PodiumTests: XCTestCase {
         let result = await sut.sendShareCountStatsToServer()
 
         guard case .failed = result else {
-            return XCTFail("Expected failed result for partial send failure.")
+            Issue.record("Expected failed result for partial send failure.")
+            return
         }
-        XCTAssertEqual(databaseStub.markedShareLogIds, ["log-1"])
-        XCTAssertEqual(apiClientStub.shareCountStatsPosted.count, 1)
-        XCTAssertTrue(apiClientStub.postedBundleIdLogs.isEmpty)
+        #expect(databaseStub.markedShareLogIds == ["log-1"])
+        #expect(apiClientStub.shareCountStatsPosted.count == 1)
+        #expect(apiClientStub.postedBundleIdLogs.isEmpty)
     }
 
-    func test_sendShareCountStatsToServer_whenBundlePostFails_shouldStillKeepMarkedShareLogs() async {
+    @Test func `A failed bundle post still keeps the marked share logs`() async {
         databaseStub.pendingShareStats = [
             PendingShareCountStat(
                 localLogId: "log-1",
@@ -87,13 +83,14 @@ class PodiumTests: XCTestCase {
         let result = await sut.sendShareCountStatsToServer()
 
         guard case .failed = result else {
-            return XCTFail("Expected failed result for bundle-id send failure.")
+            Issue.record("Expected failed result for bundle-id send failure.")
+            return
         }
-        XCTAssertEqual(databaseStub.markedShareLogIds, ["log-1"])
-        XCTAssertEqual(apiClientStub.shareCountStatsPosted.count, 1)
+        #expect(databaseStub.markedShareLogIds == ["log-1"])
+        #expect(apiClientStub.shareCountStatsPosted.count == 1)
     }
 
-    func test_sendShareCountStatsToServer_whenServerIsUnavailable_shouldKeepSharesPending() async {
+    @Test func `An unavailable server keeps the shares pending`() async {
         databaseStub.pendingShareStats = ["log-1", "log-2", "log-3"].map {
             PendingShareCountStat(
                 localLogId: $0,
@@ -105,27 +102,28 @@ class PodiumTests: XCTestCase {
         let result = await sut.sendShareCountStatsToServer()
 
         guard case .failed = result else {
-            return XCTFail("Expected failed result without a connection.")
+            Issue.record("Expected failed result without a connection.")
+            return
         }
-        XCTAssertTrue(databaseStub.markedShareLogIds.isEmpty)
-        XCTAssertEqual(apiClientStub.shareCountPostCalls, 1, "Should stop at the first connection error.")
+        #expect(databaseStub.markedShareLogIds.isEmpty)
+        #expect(apiClientStub.shareCountPostCalls == 1) // Should stop at the first connection error.
     }
 
     /// The server tells old and new versions apart by whether the ID is there.
-    func test_serverShareCountStat_shouldOnlyIncludeTheIdWhenItHasOne() throws {
+    @Test func `ServerShareCountStat only includes the id when it has one`() throws {
         var stat = ServerShareCountStat(installId: "i", contentId: "a", contentType: 0, shareCount: 1, dateTime: "d")
-        XCTAssertFalse(String(decoding: try JSONEncoder().encode(stat), as: UTF8.self).contains("\"id\""))
+        #expect(!String(decoding: try JSONEncoder().encode(stat), as: UTF8.self).contains("\"id\""))
         stat.id = "X"
-        XCTAssertTrue(String(decoding: try JSONEncoder().encode(stat), as: UTF8.self).contains("\"id\":\"X\""))
+        #expect(String(decoding: try JSONEncoder().encode(stat), as: UTF8.self).contains("\"id\":\"X\""))
     }
 
-    func test_contentTypeShareMapping_shouldMapSongAndSoundCorrectly() {
-        XCTAssertEqual(ContentType.shareType(for: .song), .song)
-        XCTAssertEqual(ContentType.shareType(for: .sound), .sound)
+    @Test func `Content type share mapping maps song and sound`() {
+        #expect(ContentType.shareType(for: .song) == .song)
+        #expect(ContentType.shareType(for: .sound) == .sound)
     }
 
-    func test_contentTypeVideoShareMapping_shouldMapSongAndSoundCorrectly() {
-        XCTAssertEqual(ContentType.videoShareType(for: .song), .videoFromSong)
-        XCTAssertEqual(ContentType.videoShareType(for: .sound), .videoFromSound)
+    @Test func `Content type video share mapping maps song and sound`() {
+        #expect(ContentType.videoShareType(for: .song) == .videoFromSong)
+        #expect(ContentType.videoShareType(for: .sound) == .videoFromSound)
     }
 }

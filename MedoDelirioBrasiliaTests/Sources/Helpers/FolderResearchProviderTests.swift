@@ -5,37 +5,32 @@
 //  Created by Rafael Schmitt on 30/10/24.
 //
 
-import XCTest
+import Testing
 @testable import MedoDelirio
 
-final class FolderResearchProviderTests: XCTestCase {
+struct FolderResearchProviderTests {
 
-    private var sut: FolderResearchProvider!
+    private let userSettings: FakeUserSettings
+    private let appMemory: FakeAppPersistentMemory
+    private let localDatabase: FakeLocalDatabase
+    private let repository: FakeFolderResearchRepository
+    private let sut: FolderResearchProvider
 
-    private var userSettings: FakeUserSettings!
-    private var appMemory: FakeAppPersistentMemory!
-    private var localDatabase: FakeLocalDatabase!
-    private var repository: FakeFolderResearchRepository!
-
-    override func setUpWithError() throws {
-        userSettings = FakeUserSettings()
-        appMemory = FakeAppPersistentMemory()
-        localDatabase = FakeLocalDatabase()
-        repository = FakeFolderResearchRepository()
-        sut = FolderResearchProvider(
+    init() {
+        let userSettings = FakeUserSettings()
+        let appMemory = FakeAppPersistentMemory()
+        let localDatabase = FakeLocalDatabase()
+        let repository = FakeFolderResearchRepository()
+        self.userSettings = userSettings
+        self.appMemory = appMemory
+        self.localDatabase = localDatabase
+        self.repository = repository
+        self.sut = FolderResearchProvider(
             userSettings: userSettings,
             appMemory: appMemory,
             localDatabase: localDatabase,
             repository: repository
         )
-    }
-
-    override func tearDownWithError() throws {
-        sut = nil
-        repository = nil
-        localDatabase = nil
-        appMemory = nil
-        userSettings = nil
     }
 }
 
@@ -43,9 +38,9 @@ final class FolderResearchProviderTests: XCTestCase {
 
 extension FolderResearchProviderTests {
 
-    func testHash_whenKnownString_shouldReturnSameHash() throws {
+    @Test func `Hash of a known string is stable`() {
         let hash = FolderResearchProvider.hash("Medo e Delírio em Brasília")
-        XCTAssertEqual(hash, "548bf3409b5bf16f4effd1a85d3bea0652b5bd3b0b6c33a435306525c4171f5d")
+        #expect(hash == "548bf3409b5bf16f4effd1a85d3bea0652b5bd3b0b6c33a435306525c4171f5d")
     }
 }
 
@@ -53,7 +48,7 @@ extension FolderResearchProviderTests {
 
 extension FolderResearchProviderTests {
 
-    func testAll_whenFoldersAndContentExist_shouldReturnAll() async throws {
+    @Test func `all returns every folder and its content`() throws {
         var firstMock = UserFolder.mockA
         firstMock.changeHash = UserFolder.mockA.folderHash([mockContent1])
         localDatabase.folders = [firstMock, .mockB]
@@ -63,13 +58,13 @@ extension FolderResearchProviderTests {
 
         let info = try sut.all()
 
-        XCTAssertEqual(info?.folders.count, 2)
-        XCTAssertEqual(info?.content?.count, 1)
+        #expect(info?.folders.count == 2)
+        #expect(info?.content?.count == 1)
     }
 
-    func testAll_whenNoFolders_shouldReturnNil() async throws {
+    @Test func `all returns nil when there are no folders`() throws {
         localDatabase.folders = []
-        XCTAssertNil(try sut.all())
+        #expect(try sut.all() == nil)
     }
 }
 
@@ -77,7 +72,7 @@ extension FolderResearchProviderTests {
 
 extension FolderResearchProviderTests {
 
-    func testChanges_whenUserIsEnrolledHasSentFirstTimeAndJustUpdatedToTheNewVersion_shouldReturnAll() async throws {
+    @Test func `changes returns everything right after updating to the new version`() throws {
         var firstMock = UserFolder.mockA
         firstMock.changeHash = UserFolder.mockA.folderHash([mockContent1])
         var secondMock = UserFolder.mockB
@@ -92,12 +87,12 @@ extension FolderResearchProviderTests {
         appMemory.hasSentFolderResearchInfo = true
 
         let changes = try sut.changes()
-        XCTAssertEqual(changes?.folders.count, 2)
-        XCTAssertEqual(changes?.content?.count, 1)
+        #expect(changes?.folders.count == 2)
+        #expect(changes?.content?.count == 1)
     }
 
     /// If for some reason the first time run setting of hashes doesn't run, should still return all.
-    func testChanges_whenUserIsEnrolledHasSentFirstTimeJustUpdatedAndHashesNotSetOnFolders_shouldReturnAll() async throws {
+    @Test func `changes returns everything when folder hashes were never set`() throws {
         localDatabase.folders = [.mockA, .mockB]
         localDatabase.contentInsideFolder = [
             .init(userFolderId: UserFolder.mockA.id, contentId: mockContent1)
@@ -108,8 +103,8 @@ extension FolderResearchProviderTests {
         appMemory.hasSentFolderResearchInfo = true
 
         let changes = try sut.changes()
-        XCTAssertEqual(changes?.folders.count, 2)
-        XCTAssertEqual(changes?.content?.count, 1)
+        #expect(changes?.folders.count == 2)
+        #expect(changes?.content?.count == 1)
     }
 }
 
@@ -121,12 +116,12 @@ extension FolderResearchProviderTests {
     /// Changes need to have happened - we're assuming a first time send always upon enrollment
     /// Return only what's changed
 
-    func testChanges_whenUserIsNotEnrolled_shouldReturnNil() async throws {
+    @Test func `changes returns nil when the user is not enrolled`() throws {
         userSettings.hasJoinedFolderResearch = false
-        XCTAssertNil(try sut.changes())
+        #expect(try sut.changes() == nil)
     }
 
-    func testChanges_whenUserIsEnrolledHasSentFirstTimeButNoChanges_shouldReturnNil() async throws {
+    @Test func `changes returns nil when nothing changed`() throws {
         var firstMock = UserFolder.mockA
         firstMock.changeHash = UserFolder.mockA.folderHash([mockContent1])
         var secondMock = UserFolder.mockB
@@ -143,10 +138,10 @@ extension FolderResearchProviderTests {
         userSettings.hasJoinedFolderResearch = true
         appMemory.hasSentFolderResearchInfo = true
 
-        XCTAssertNil(try sut.changes())
+        #expect(try sut.changes() == nil)
     }
 
-    func testChanges_whenUserIsEnrolledAndAddedSoundsToOneFolder_shouldReturnOnlyThatFolderAndAllSounds() async throws {
+    @Test func `changes returns only the folder that gained sounds, with all its sounds`() throws {
         var firstMock = UserFolder.mockA
         firstMock.changeHash = UserFolder.mockA.folderHash([mockContent1, mockContent2, mockContent3])
         var secondMock = UserFolder.mockB
@@ -166,12 +161,12 @@ extension FolderResearchProviderTests {
         appMemory.hasSentFolderResearchInfo = true
 
         let changes = try sut.changes()
-        XCTAssertEqual(changes?.folders.count, 1)
-        XCTAssertEqual(changes?.folders.first?.name, UserFolder.mockA.name)
-        XCTAssertEqual(changes?.content?.count, 3)
+        #expect(changes?.folders.count == 1)
+        #expect(changes?.folders.first?.name == UserFolder.mockA.name)
+        #expect(changes?.content?.count == 3)
     }
 
-    func testChanges_whenUserIsEnrolledAndChangedOneFoldersName_shouldReturnOnlyThatFolderAndAllSounds() async throws {
+    @Test func `changes returns only the folder whose name changed`() throws {
         var firstMock = UserFolder.mockA
         firstMock.changeHash = firstMock.folderHash([mockContent1, mockContent2, mockContent3])
         var secondMock = UserFolder.mockB
@@ -193,12 +188,12 @@ extension FolderResearchProviderTests {
         appMemory.hasSentFolderResearchInfo = true
 
         let changes = try sut.changes()
-        XCTAssertEqual(changes?.folders.count, 1)
-        XCTAssertEqual(changes?.folders.first?.name, "Só rindo!")
-        XCTAssertEqual(changes?.content?.count, 1)
+        #expect(changes?.folders.count == 1)
+        #expect(changes?.folders.first?.name == "Só rindo!")
+        #expect(changes?.content?.count == 1)
     }
 
-    func testChanges_whenUserIsEnrolledAndDeletedOneFolder_shouldReturnFolderIdWithRemoved() async throws {
+    @Test func `changes marks a deleted folder as removed`() throws {
         var firstMock = UserFolder.mockA
         firstMock.changeHash = firstMock.folderHash([mockContent1, mockContent2, mockContent3])
         localDatabase.folders = [firstMock]
@@ -217,13 +212,13 @@ extension FolderResearchProviderTests {
         appMemory.hasSentFolderResearchInfo = true
 
         let changes = try sut.changes()
-        XCTAssertEqual(changes?.folders.count, 1)
-        XCTAssertEqual(changes?.folders.first?.id, UserFolder.mockB.id)
-        XCTAssertEqual(changes?.folders.first?.name, "[Deleted]")
-        XCTAssertNil(changes?.content)
+        #expect(changes?.folders.count == 1)
+        #expect(changes?.folders.first?.id == UserFolder.mockB.id)
+        #expect(changes?.folders.first?.name == "[Deleted]")
+        #expect(changes?.content == nil)
     }
 
-    func testChanges_whenUserIsEnrolledDeletedOneFolderAddedSoundsToAnother_shouldReturnChangesIncludingRemoval() async throws {
+    @Test func `changes reports both a removal and an addition`() throws {
         var firstMock = UserFolder.mockA
         firstMock.changeHash = firstMock.folderHash([mockContent3, mockContent6, mockContent4])
         var thirdMock = UserFolder.mockC
@@ -255,11 +250,11 @@ extension FolderResearchProviderTests {
         appMemory.hasSentFolderResearchInfo = true
 
         let changes = try sut.changes()
-        XCTAssertEqual(changes?.folders.count, 2)
-        XCTAssertEqual(changes?.folders[0].name, UserFolder.mockC.name)
-        XCTAssertEqual(changes?.folders[1].id, UserFolder.mockB.id)
-        XCTAssertEqual(changes?.folders[1].name, "[Deleted]")
-        XCTAssertEqual(changes?.content?.count, 5)
+        #expect(changes?.folders.count == 2)
+        #expect(changes?.folders[0].name == UserFolder.mockC.name)
+        #expect(changes?.folders[1].id == UserFolder.mockB.id)
+        #expect(changes?.folders[1].name == "[Deleted]")
+        #expect(changes?.content?.count == 5)
     }
 }
 
@@ -267,7 +262,7 @@ extension FolderResearchProviderTests {
 
 extension FolderResearchProviderTests {
 
-    func testSendChanges_firstTimeThenNoFurtherChange_sendsOnceAndDoesNotResend() async throws {
+    @Test func `sendChanges sends once and does not resend without changes`() async throws {
         var folderA = UserFolder.mockA
         folderA.changeHash = "v1"
         localDatabase.folders = [folderA]
@@ -279,20 +274,20 @@ extension FolderResearchProviderTests {
 
         try await sut.sendChanges()
 
-        XCTAssertEqual(repository.addCallCount, 1)
-        XCTAssertEqual(appMemory.folderResearchHashValue?[folderA.id], "v1")
-        XCTAssertTrue(appMemory.hasSentFolderResearchInfo)
+        #expect(repository.addCallCount == 1)
+        #expect(appMemory.folderResearchHashValue?[folderA.id] == "v1")
+        #expect(appMemory.hasSentFolderResearchInfo)
 
         // A second sync with nothing changed must not send again.
         try await sut.sendChanges()
 
-        XCTAssertEqual(repository.addCallCount, 1)
+        #expect(repository.addCallCount == 1)
     }
 
     /// Regression guard: after the first send, a change and then ANOTHER change must each
     /// reach the server. The old bug dropped the second consecutive update because the
     /// stored hashes weren't advanced after a send.
-    func testSendChanges_consecutiveUpdatesToTheSameFolder_eachOneIsSent() async throws {
+    @Test func `sendChanges sends each consecutive update to the same folder`() async throws {
         var folderA = UserFolder.mockA
         folderA.changeHash = "v1"
         localDatabase.folders = [folderA]
@@ -304,30 +299,30 @@ extension FolderResearchProviderTests {
 
         // Initial send.
         try await sut.sendChanges()
-        XCTAssertEqual(repository.addCallCount, 1)
+        #expect(repository.addCallCount == 1)
 
         // First update: add a sound, bump the folder's hash.
         localDatabase.contentInsideFolder.append(.init(userFolderId: folderA.id, contentId: mockContent2))
         localDatabase.folders[0].changeHash = "v2"
         try await sut.sendChanges()
-        XCTAssertEqual(repository.addCallCount, 2)
-        XCTAssertEqual(repository.addedFoldersPerCall.last?.map(\.id), [folderA.id])
-        XCTAssertEqual(repository.addedContentPerCall.last??.count, 2)
+        #expect(repository.addCallCount == 2)
+        #expect(repository.addedFoldersPerCall.last?.map(\.id) == [folderA.id])
+        #expect(repository.addedContentPerCall.last??.count == 2)
 
         // Second consecutive update: the one the old bug lost.
         localDatabase.contentInsideFolder.append(.init(userFolderId: folderA.id, contentId: mockContent3))
         localDatabase.folders[0].changeHash = "v3"
         try await sut.sendChanges()
-        XCTAssertEqual(repository.addCallCount, 3)
-        XCTAssertEqual(repository.addedContentPerCall.last??.count, 3)
+        #expect(repository.addCallCount == 3)
+        #expect(repository.addedContentPerCall.last??.count == 3)
 
         // Stored hash advanced to the latest, so a no-op sync afterwards sends nothing.
-        XCTAssertEqual(appMemory.folderResearchHashValue?[folderA.id], "v3")
+        #expect(appMemory.folderResearchHashValue?[folderA.id] == "v3")
         try await sut.sendChanges()
-        XCTAssertEqual(repository.addCallCount, 3)
+        #expect(repository.addCallCount == 3)
     }
 
-    func testSendChanges_whenNotEnrolled_doesNotSend() async throws {
+    @Test func `sendChanges does nothing when not enrolled`() async throws {
         var folderA = UserFolder.mockA
         folderA.changeHash = "v1"
         localDatabase.folders = [folderA]
@@ -335,7 +330,7 @@ extension FolderResearchProviderTests {
 
         try await sut.sendChanges()
 
-        XCTAssertEqual(repository.addCallCount, 0)
+        #expect(repository.addCallCount == 0)
     }
 }
 

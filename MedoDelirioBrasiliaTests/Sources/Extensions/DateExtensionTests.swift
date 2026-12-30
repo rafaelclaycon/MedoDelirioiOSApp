@@ -6,101 +6,102 @@
 //
 
 @testable import MedoDelirio
-import XCTest
+import Testing
+import Foundation
 
-final class DateExtensionTests: XCTestCase {
+struct DateExtensionTests {
 
-    func test_checkOneMinuteHasPassed_whenOriginalDateIsOneDayBefore_shouldReturnTrue() throws {
+    @Test func `One minute has passed a day earlier`() {
         var dayComponent = DateComponents()
         dayComponent.day = -1
         let calendar = Calendar.current
         let originalDate = calendar.date(byAdding: dayComponent, to: .now)!
-        
-        XCTAssertTrue(originalDate.minutesPassed(1))
+
+        #expect(originalDate.minutesPassed(1))
     }
 
-    func test_checkOneMinuteHasPassed_whenOriginalDateIsAWeekBefore_shouldReturnTrue() throws {
+    @Test func `One minute has passed a week earlier`() {
         var dayComponent = DateComponents()
         dayComponent.day = -7
         let calendar = Calendar.current
         let originalDate = calendar.date(byAdding: dayComponent, to: .now)!
-        
-        XCTAssertTrue(originalDate.minutesPassed(1))
+
+        #expect(originalDate.minutesPassed(1))
     }
 
-    func test_checkOneMinuteHasPassed_whenOriginalDateIsFiveMinutesAgo_shouldReturnTrue() throws {
+    @Test func `One minute has passed five minutes earlier`() {
         var dayComponent = DateComponents()
         dayComponent.minute = -5
-        
+
         let originalDate = Calendar.current.date(byAdding: dayComponent, to: .now)!
-        
-        XCTAssertTrue(originalDate.minutesPassed(1))
+
+        #expect(originalDate.minutesPassed(1))
     }
 
-    func test_checkOneMinuteHasPassed_whenOriginalDateIsHalfAMinuteAgo_shouldReturnFalse() throws {
+    @Test func `One minute has not passed after half a minute`() {
         var dayComponent = DateComponents()
         dayComponent.second = -30
 
         let originalDate = Calendar.current.date(byAdding: dayComponent, to: .now)!
-        
-        XCTAssertFalse(originalDate.minutesPassed(1))
+
+        #expect(!originalDate.minutesPassed(1))
     }
 
-    func test_checkOneMinuteHasPassed_whenOriginalDateIsExactlyOneMinuteAgo_shouldReturnTrue() throws {
+    @Test func `One minute has passed exactly one minute earlier`() {
         var dayComponent = DateComponents()
         dayComponent.minute = -1
 
         let originalDate = Calendar.current.date(byAdding: dayComponent, to: .now)!
-        
-        XCTAssertTrue(originalDate.minutesPassed(1))
+
+        #expect(originalDate.minutesPassed(1))
     }
 
-    func test_getDateAsStringAddingDays_whenDaysIsMinusSeven_shouldReturnCorrectDate() throws {
+    @Test func `dateAsString going back seven days`() {
         let isoDate = "2022-10-12T10:17:00+0000"
 
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX") // set locale to reliable US_POSIX
         dateFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssZ"
         let date = dateFormatter.date(from: isoDate)!
-        
-        XCTAssertEqual(Date.dateAsString(addingDays: -7, referenceDate: date), "2022-10-05")
+
+        #expect(Date.dateAsString(addingDays: -7, referenceDate: date) == "2022-10-05")
     }
 
-    func test_getDateAsStringAddingDays_whenDaysIsMinusThirty_shouldReturnCorrectDate() throws {
+    @Test func `dateAsString going back thirty days`() {
         let isoDate = "2022-10-12T10:17:00+0000"
 
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX") // set locale to reliable US_POSIX
         dateFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssZ"
         let date = dateFormatter.date(from: isoDate)!
-        
-        XCTAssertEqual(Date.dateAsString(addingDays: -30, referenceDate: date), "2022-09-12")
+
+        #expect(Date.dateAsString(addingDays: -30, referenceDate: date) == "2022-09-12")
     }
 
-    func testMinutesPassed_whenOriginalDateIsFiveMinutesAgo_shouldReturnFalse() throws {
+    @Test func `Sixty minutes have not passed after five minutes`() {
         var dayComponent = DateComponents()
         dayComponent.minute = -5
 
         let originalDate = Calendar.current.date(byAdding: dayComponent, to: .now)!
 
-        XCTAssertFalse(originalDate.minutesPassed(60))
+        #expect(!originalDate.minutesPassed(60))
     }
 
-    func testMinutesPassed_whenOriginalDateIsOneWeekAgo_shouldReturnTrue() throws {
+    @Test func `Sixty minutes have passed a week earlier`() {
         var dayComponent = DateComponents()
         dayComponent.day = -7
         let calendar = Calendar.current
         let originalDate = calendar.date(byAdding: dayComponent, to: .now)!
 
-        XCTAssertTrue(originalDate.minutesPassed(60))
+        #expect(originalDate.minutesPassed(60))
     }
 
-    func testMinutesPassed_whenOriginalDateIsExactlyOneHourAgo_shouldReturnTrue() throws {
+    @Test func `Sixty minutes have passed exactly one hour earlier`() {
         var dayComponent = DateComponents()
         dayComponent.hour = -1
         let calendar = Calendar.current
         let originalDate = calendar.date(byAdding: dayComponent, to: .now)!
 
-        XCTAssertTrue(originalDate.minutesPassed(60))
+        #expect(originalDate.minutesPassed(60))
     }
 }

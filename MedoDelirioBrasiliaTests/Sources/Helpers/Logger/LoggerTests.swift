@@ -1,22 +1,24 @@
 @testable import MedoDelirio
-import XCTest
+import Testing
 
-class LoggerTests: XCTestCase {
+@MainActor
+@Suite(.serialized)
+final class LoggerTests {
 
     let sut = LocalDatabase()
 
-    override func setUpWithError() throws {
-        XCTAssertEqual(try sut.getUserShareLogCount(), 0)
+    init() throws {
+        #expect(try sut.getUserShareLogCount() == 0)
     }
 
-    override func tearDownWithError() throws {
-        XCTAssertNoThrow(try sut.deleteAllUserShareLogs())
+    deinit {
+        try? sut.deleteAllUserShareLogs()
     }
-    
+
 //    func test_getTop5Sounds_whenNoSoundSharedYet_shouldReturnNil() {
 //        XCTAssertNil(Podium.getTop5SoundsSharedByTheUser())
 //    }
-    
+
 //    func test_getTop5Sounds_whenHasJustTwoSharedSounds_shouldReturn2TopChartItems() throws {
 //        for log in ShareLogsDummy.getTwelveNaoFodeMermaoSoundShareLogs() {
 //            try sut.insert(userShareLog: log)
@@ -43,7 +45,7 @@ class LoggerTests: XCTestCase {
 //        XCTAssertEqual(logs![1].contentAuthorName, "Patrícia Miguez")
 //        XCTAssertEqual(logs![1].shareCount, 1)
 //    }
-    
+
 //    func test_getTop5Sounds_whenHasEnoughInformationForAll5_shouldReturn5TopChartItems() throws {
 //        for log in ShareLogsDummy.getTwelveNaoFodeMermaoSoundShareLogs() {
 //            try sut.insert(userShareLog: log)
@@ -63,40 +65,40 @@ class LoggerTests: XCTestCase {
 //        for log in ShareLogsDummy.getFortyFourDeuErradoSoundShareLogs() {
 //            try sut.insert(userShareLog: log)
 //        }
-//        
+//
 //        let logs = Podium.getTop5SoundsSharedByTheUser()
 //        XCTAssertNotNil(logs)
 //        XCTAssertEqual(logs!.count, 5)
-//        
+//
 //        XCTAssertEqual(logs![0].id, "1")
 //        XCTAssertEqual(logs![0].contentName, "Não vamos falar de pornô aqui não")
 //        XCTAssertEqual(logs![0].contentAuthorName, "Choque de Cultura")
 //        XCTAssertEqual(logs![0].shareCount, 76)
-//        
+//
 //        XCTAssertEqual(logs![1].id, "2")
 //        XCTAssertEqual(logs![1].contentName, "Eu não errei nenhuma")
 //        XCTAssertEqual(logs![1].contentAuthorName, "Bolsonaro")
 //        XCTAssertEqual(logs![1].shareCount, 66)
-//        
+//
 //        XCTAssertEqual(logs![2].id, "3")
 //        XCTAssertEqual(logs![2].contentName, "Bom dia")
 //        XCTAssertEqual(logs![2].contentAuthorName, "Mourão")
 //        XCTAssertEqual(logs![2].shareCount, 46)
-//        
+//
 //        XCTAssertEqual(logs![3].id, "4")
 //        XCTAssertEqual(logs![3].contentName, "Deu errado")
 //        XCTAssertEqual(logs![3].contentAuthorName, "Samuel Mariano")
 //        XCTAssertEqual(logs![3].shareCount, 44)
-//        
+//
 //        XCTAssertEqual(logs![4].id, "5")
 //        XCTAssertEqual(logs![4].contentName, "Comunista")
 //        XCTAssertEqual(logs![4].contentAuthorName, "Meme")
 //        XCTAssertEqual(logs![4].shareCount, 38)
 //    }
-    
+
     // MARK: - Server Logs
-    
-    func test_getShareStatsForServer_whenHasALotOfData_shouldReturnShareCountsByUniqueContentId() throws {
+
+    @Test func `Share stats for server returns counts by unique content id`() throws {
         for log in ShareLogsDummy.getTwelveNaoFodeMermaoSoundShareLogs() {
             try sut.insert(userShareLog: log)
         }
@@ -118,15 +120,13 @@ class LoggerTests: XCTestCase {
         for log in ShareLogsDummy.getFortyTwoEMentiraSoundShareLogs() {
             try sut.insert(userShareLog: log)
         }
-        
-        let stats = Logger.shared.shareCountStatsForServer()
-        XCTAssertNotNil(stats)
-        XCTAssertEqual(stats!.count, 324)
-        
-        XCTAssertEqual(stats![0].installId, ShareLogsDummy.installId)
-        //XCTAssertEqual(stats![0].contentId, ShareLogsDummy.naoVamosFalarDePornoAquiNaoContentId)
-        XCTAssertEqual(stats![0].contentType, 0)
-        XCTAssertEqual(stats![0].shareCount, 1)
-    }
 
+        let stats = try #require(Logger.shared.shareCountStatsForServer())
+        #expect(stats.count == 324)
+
+        #expect(stats[0].installId == ShareLogsDummy.installId)
+        //#expect(stats[0].contentId == ShareLogsDummy.naoVamosFalarDePornoAquiNaoContentId)
+        #expect(stats[0].contentType == 0)
+        #expect(stats[0].shareCount == 1)
+    }
 }
