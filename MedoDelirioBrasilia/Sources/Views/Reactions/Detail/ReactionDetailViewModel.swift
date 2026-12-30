@@ -20,6 +20,7 @@ class ReactionDetailViewModel {
     public var toast: Binding<Toast?>
     public var floatingOptions: Binding<FloatingContentOptions?>
     private let reactionService: ReactionServiceProtocol
+    private let analyticsService: AnalyticsServiceProtocol
     private var currentActivity: NSUserActivity?
     private var hasDonatedActivity: Bool = false
 
@@ -50,11 +51,13 @@ class ReactionDetailViewModel {
         toast: Binding<Toast?>,
         floatingOptions: Binding<FloatingContentOptions?>,
         contentRepository: ContentRepositoryProtocol,
-        reactionService: ReactionServiceProtocol? = nil
+        reactionService: ReactionServiceProtocol? = nil,
+        analyticsService: AnalyticsServiceProtocol = AnalyticsService()
     ) {
         self.reaction = reaction
         self.toast = toast
         self.floatingOptions = floatingOptions
+        self.analyticsService = analyticsService
         self.reactionService = reactionService ?? ReactionService(
             reactionRepository: ReactionRepository(),
             contentRepository: contentRepository
@@ -121,7 +124,7 @@ extension ReactionDetailViewModel {
             return
         } catch {
             state = .error(error.localizedDescription)
-            await AnalyticsService().send(
+            await analyticsService.send(
                 originatingScreen: "ReactionDetailView",
                 action: "hadIssueWithReaction(\(self.reaction.title) - \(error.localizedDescription))"
             )
@@ -136,7 +139,7 @@ extension ReactionDetailViewModel {
             )
         } catch {
             state = .error(error.localizedDescription)
-            await AnalyticsService().send(
+            await analyticsService.send(
                 originatingScreen: "ReactionDetailView",
                 action: "hadIssueWithReaction(\(self.reaction.title) - \(error.localizedDescription))"
             )
