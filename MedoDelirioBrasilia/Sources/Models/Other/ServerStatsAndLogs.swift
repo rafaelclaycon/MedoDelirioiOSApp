@@ -28,15 +28,6 @@ struct AudienceShareCountStat: Hashable, Codable {
     var rankingType: Int
 }
 
-/// Sent to the server. Goal: satisfy the developer's curiosity.
-struct ServerShareDestinationStat: Hashable, Codable {
-
-    var installId: String
-    var whatsAppCount: Int
-    var telegramCount: Int
-    var otherCount: Int
-}
-
 /// Sent to the server. Goal: understand usage trends.
 struct ServerShareBundleIdLog: Hashable, Codable {
 

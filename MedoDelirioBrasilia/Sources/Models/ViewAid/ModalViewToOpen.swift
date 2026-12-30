@@ -19,10 +19,3 @@ enum MainSoundContainerModalToOpen {
 
     case syncInfo
 }
-
-enum ContentGridModalToOpen {
-
-    case shareAsVideo
-    case addToFolder
-    case contentDetail
-}

@@ -47,13 +47,6 @@ extension UserSettings {
         return Int(value as! Int)
     }
 
-    func getSongSortOption() -> Int {
-        guard let value = userDefaults.object(forKey: "songSortOption") else {
-            return 1
-        }
-        return Int(value as! Int)
-    }
-
     func getEnableUsageData() -> Bool {
         userDefaults.object(forKey: "enableUsageData") as? Bool ?? true
     }
@@ -176,10 +169,6 @@ extension UserSettings {
     
     func saveMainSoundListSoundSortOption(_ newValue: Int) {
         userDefaults.set(newValue, forKey: "soundSortOption")
-    }
-    
-    func setSongSortOption(to newValue: Int) {
-        userDefaults.set(newValue, forKey: "songSortOption")
     }
     
     func setEnableUsageData(to newValue: Bool) {
