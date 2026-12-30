@@ -19,6 +19,10 @@ final class FakeUserFolderRepository: UserFolderRepositoryProtocol {
 
     var contents: [String] = []
 
+    /// Set to make the matching write throw, so error paths can be exercised.
+    var deleteUserContentError: Error?
+    var updateError: Error?
+
     func allFolders() throws -> [UserFolder] {
         didCallAllFolders = true
         return []
@@ -48,10 +52,12 @@ final class FakeUserFolderRepository: UserFolderRepositoryProtocol {
 
     func update(_ userFolder: UserFolder) throws {
         didCallUpdate = true
+        if let updateError { throw updateError }
     }
 
     func deleteUserContentFromFolder(withId folderId: String, contentId: String) throws {
         didCallDeleteUserContent = true
+        if let deleteUserContentError { throw deleteUserContentError }
     }
 
     func addHashToExistingFolders() throws {
