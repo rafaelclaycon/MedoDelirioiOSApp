@@ -19,13 +19,18 @@ final class FakeUserFolderRepository: UserFolderRepositoryProtocol {
 
     var contents: [String] = []
 
+    /// Folders that `allFolders()` returns.
+    var foldersToReturn: [UserFolder] = []
+
     /// Set to make the matching write throw, so error paths can be exercised.
     var deleteUserContentError: Error?
     var updateError: Error?
+    var allFoldersError: Error?
 
     func allFolders() throws -> [UserFolder] {
         didCallAllFolders = true
-        return []
+        if let allFoldersError { throw allFoldersError }
+        return foldersToReturn
     }
 
     func folders(matchingName name: String) -> [UserFolder]? {

@@ -17,7 +17,7 @@ final class FakeAppPersistentMemory: AppPersistentMemoryProtocol {
     var folderResearchHashValue: [String: String]? = nil
     var hasSentFolderResearchInfo = false
     var lastFolderResearchSyncDateTimeValue: Date? = nil
-    var hasDismissedJoinFolderResearchBanner = false
+    var hasDismissedJoinFolderResearchBanner: Bool? = nil
 
     func hasAllowedContentUpdate() -> Bool {
         allowedContentUpdate
