@@ -227,7 +227,7 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     }
 
     func insert(contentId: String, intoUserFolder userFolderId: String) throws {
-        //
+        contentInsideFolder.append(UserFolderContent(userFolderId: userFolderId, contentId: contentId))
     }
 
     func contentIdsInside(userFolder userFolderId: String) throws -> [String] {
@@ -250,19 +250,22 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     }
 
     func insert(_ userFolder: UserFolder) throws {
-        //
+        folders.append(userFolder)
     }
 
     func update(_ userFolder: UserFolder) throws {
-        //
+        if let index = folders.firstIndex(where: { $0.id == userFolder.id }) {
+            folders[index] = userFolder
+        }
     }
 
     func deleteUserFolder(withId folderId: String) throws {
-        //
+        folders.removeAll { $0.id == folderId }
+        contentInsideFolder.removeAll { $0.userFolderId == folderId }
     }
 
     func deleteUserContentFromFolder(withId folderId: String, contentId: String) throws {
-        //
+        contentInsideFolder.removeAll { $0.userFolderId == folderId && $0.contentId == contentId }
     }
 
     // Song
