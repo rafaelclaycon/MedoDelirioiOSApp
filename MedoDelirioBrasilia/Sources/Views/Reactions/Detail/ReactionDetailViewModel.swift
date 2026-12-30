@@ -49,12 +49,13 @@ class ReactionDetailViewModel {
         reaction: Reaction,
         toast: Binding<Toast?>,
         floatingOptions: Binding<FloatingContentOptions?>,
-        contentRepository: ContentRepositoryProtocol
+        contentRepository: ContentRepositoryProtocol,
+        reactionService: ReactionServiceProtocol? = nil
     ) {
         self.reaction = reaction
         self.toast = toast
         self.floatingOptions = floatingOptions
-        self.reactionService = ReactionService(
+        self.reactionService = reactionService ?? ReactionService(
             reactionRepository: ReactionRepository(),
             contentRepository: contentRepository
         )
