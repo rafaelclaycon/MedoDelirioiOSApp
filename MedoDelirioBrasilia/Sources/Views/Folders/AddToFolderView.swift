@@ -18,6 +18,10 @@ struct AddToFolderView: View {
     @State var selectedContent: [AnyEquatableMedoContent]
     @State private var newFolder: UserFolder?
 
+    /// As wide as folders get on the largest iPhones, so they don't stretch with the sheet on
+    /// iPad and Mac. The columns still do, which spreads the folders across it.
+    private let maxFolderWidth: CGFloat = 200
+
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     @Environment(\.dismiss) private var dismiss
@@ -46,12 +50,15 @@ struct AddToFolderView: View {
                                         dismiss()
                                     } label: {
                                         FolderView(folder: folder)
+                                            .frame(maxWidth: maxFolderWidth)
                                     }
                                     .foregroundColor(.primary)
                                 }
                             }
                         }
                     }
+                    // Or the scroll view hugs the folders, with its bar in the middle of the sheet.
+                    .frame(maxWidth: .infinity)
                 }
             }
             .navigationTitle("Adicionar a uma Pasta")
