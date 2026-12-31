@@ -25,6 +25,9 @@ extension ReactionsView {
         var reactionIdToOpenAfterLoading = ""
         var reactionToOpen: Reaction? = nil
 
+        /// Every reaction in the server's order, so an unpinned one goes back to its place.
+        private var serverReactions: [Reaction] = []
+
         private var currentActivity: NSUserActivity?
 
         private let reactionRepository: ReactionRepositoryProtocol
@@ -78,8 +81,7 @@ extension ReactionsView.ViewModel {
     public func onUnpinReactionSelected(reaction: Reaction) async {
         do {
             try reactionRepository.removePin(reactionId: reaction.id)
-            // I decided to reload the entire view because dealing with `position` proved convoluted.
-            await loadReactions()
+            removeFromPinned(reactionId: reaction.id)
 
             await analyticsService.send(
                 originatingScreen: "ReactionsView",
@@ -119,12 +121,8 @@ extension ReactionsView.ViewModel {
             let serverReactions = try await reactionRepository.allReactions()
             let pinned = try await reactionRepository.pinnedReactions(serverReactions)
 
-            let regular: [Reaction] = serverReactions.compactMap { serverReaction in
-                guard !pinned.contains(where: { $0.id == serverReaction.id }) else { return nil }
-                return serverReaction
-            }
-
-            state = .loaded(.init(pinned: pinned, regular: regular))
+            self.serverReactions = serverReactions
+            state = .loaded(.init(pinned: pinned, regular: regularReactions(excluding: pinned)))
 
             checkIfNeedsToOpenReaction()
         } catch {
@@ -146,6 +144,17 @@ extension ReactionsView.ViewModel {
             updatedGroup.regular.removeAll(where: { $0.id == reaction.id })
             state = .loaded(updatedGroup)
         }
+    }
+
+    private func removeFromPinned(reactionId: String) {
+        guard case .loaded(let group) = state else { return }
+        let pinned = group.pinned.filter { $0.id != reactionId }
+        state = .loaded(.init(pinned: pinned, regular: regularReactions(excluding: pinned)))
+    }
+
+    private func regularReactions(excluding pinned: [Reaction]) -> [Reaction] {
+        let pinnedIds = Set(pinned.map(\.id))
+        return serverReactions.filter { !pinnedIds.contains($0.id) }
     }
 
     private func donateActivity() {

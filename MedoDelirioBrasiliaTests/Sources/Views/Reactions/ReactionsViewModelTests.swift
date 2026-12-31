@@ -146,7 +146,7 @@ struct ReactionsViewModelTests {
         #expect(sut.showIssueSavingPinAlert)
     }
 
-    @Test func onUnpinReactionSelected_onSuccess_removesAndReloadsAndReports() async {
+    @Test func onUnpinReactionSelected_onSuccess_removesAndReports() async {
         let repo = FakeReactionRepository()
         repo.reactions = [reaction("a")]
         let analytics = FakeAnalyticsService()
@@ -159,9 +159,64 @@ struct ReactionsViewModelTests {
         #expect(repo.removedPinId == "a")
         #expect(analytics.sentEvents.contains { $0.action.hasPrefix("unpinnedReaction") })
         guard case .loaded = sut.state else {
-            Issue.record("Expected a loaded state after the reload")
+            Issue.record("Expected a loaded state")
             return
         }
+    }
+
+    @Test func onUnpinReactionSelected_putsItBackInTheServersOrder() async {
+        let repo = FakeReactionRepository()
+        repo.reactions = [reaction("a"), reaction("b"), reaction("c"), reaction("d")]
+        repo.pinnedToReturn = [reaction("d"), reaction("b")]
+        let sut = makeSUT(repository: repo)
+        await sut.onViewLoaded()
+
+        await sut.onUnpinReactionSelected(reaction: reaction("b"))
+
+        guard case .loaded(let group) = sut.state else {
+            Issue.record("Expected a loaded state")
+            return
+        }
+        #expect(group.pinned.map(\.id) == ["d"])
+        #expect(group.regular.map(\.id) == ["a", "b", "c"])
+    }
+
+    /// It used to reload everything, which showed an error offline even though the unpin worked.
+    @Test func onUnpinReactionSelected_whenOffline_keepsTheReactionsOnScreen() async {
+        let repo = FakeReactionRepository()
+        repo.reactions = [reaction("a"), reaction("b")]
+        repo.pinnedToReturn = [reaction("a")]
+        let sut = makeSUT(repository: repo)
+        await sut.onViewLoaded()
+
+        repo.didCallAllReactions = false
+        repo.allReactionsError = TestError()
+        await sut.onUnpinReactionSelected(reaction: reaction("a"))
+
+        #expect(repo.didCallAllReactions == false)
+        guard case .loaded(let group) = sut.state else {
+            Issue.record("Expected a loaded state")
+            return
+        }
+        #expect(group.pinned.isEmpty)
+        #expect(group.regular.map(\.id) == ["a", "b"])
+    }
+
+    @Test func onUnpinReactionSelected_whenGoneFromTheServer_justLeavesThePins() async {
+        let repo = FakeReactionRepository()
+        repo.reactions = [reaction("a")]
+        repo.pinnedToReturn = [reaction("gone")]
+        let sut = makeSUT(repository: repo)
+        await sut.onViewLoaded()
+
+        await sut.onUnpinReactionSelected(reaction: reaction("gone"))
+
+        guard case .loaded(let group) = sut.state else {
+            Issue.record("Expected a loaded state")
+            return
+        }
+        #expect(group.pinned.isEmpty)
+        #expect(group.regular.map(\.id) == ["a"])
     }
 
     @Test func onUnpinReactionSelected_onFailure_showsTheAlert() async {

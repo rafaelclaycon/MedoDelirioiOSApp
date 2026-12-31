@@ -29,7 +29,14 @@ extension ReactionsView {
         /// The reaction being shared, whose card the share sheet anchors to.
         @State private var sharingReactionId: String?
 
+        @Namespace private var cards
+
         @Environment(\.horizontalSizeClass) private var hSizeClass
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        private var spacing: CGFloat {
+            hSizeClass != .regular ? 12 : 20
+        }
 
         var body: some View {
             VStack {
@@ -53,12 +60,14 @@ extension ReactionsView {
 //                    .padding(.bottom)
 //                }
 
-                if let pinnedReactions, pinnedReactions.count > 0 {
-                    LazyVGrid(
-                        columns: columns,
-                        spacing: hSizeClass != .regular ? 12 : 20
-                    ) {
-                        ForEach(pinnedReactions) { reaction in
+                // One grid for both groups. In a grid of their own, the others would move down as a
+                // whole with the first pin, and its card would travel as two copies, slightly apart.
+                LazyVGrid(
+                    columns: columns,
+                    spacing: spacing
+                ) {
+                    Section {
+                        ForEach(pinnedReactions ?? []) { reaction in
                             InteractibleReactionItem(
                                 reaction: reaction,
                                 isPinned: true,
@@ -75,34 +84,36 @@ extension ReactionsView {
                                     showReactionRemovedAlert = true
                                 }
                             )
+                            .matchedGeometryEffect(id: reaction.id, in: cards)
                         }
                     }
 
-                    Divider()
-                        .padding(.vertical, 10)
-                }
-
-                LazyVGrid(
-                    columns: columns,
-                    spacing: hSizeClass != .regular ? 12 : 20
-                ) {
-                    ForEach(otherReactions) { reaction in
-                        InteractibleReactionItem(
-                            reaction: reaction,
-                            isPinned: false,
-                            options: {
-                                Button {
-                                    pinAction(reaction)
-                                } label: {
-                                    Label("Fixar no Topo", systemImage: "pin")
-                                }
-                                Button { shareAction(reaction) } label: {
-                                    Label("Compartilhar", systemImage: "square.and.arrow.up")
-                                }
-                            },
-                            reactionRemovedAction: { _ in }
-                        )
-                        .shareSheet(item: shareLinkMetadataBinding(for: reaction)) { [LinkMetadataItemSource(metadata: $0)] }
+                    Section {
+                        ForEach(otherReactions) { reaction in
+                            InteractibleReactionItem(
+                                reaction: reaction,
+                                isPinned: false,
+                                options: {
+                                    Button {
+                                        pinAction(reaction)
+                                    } label: {
+                                        Label("Fixar no Topo", systemImage: "pin")
+                                    }
+                                    Button { shareAction(reaction) } label: {
+                                        Label("Compartilhar", systemImage: "square.and.arrow.up")
+                                    }
+                                },
+                                reactionRemovedAction: { _ in }
+                            )
+                            .matchedGeometryEffect(id: reaction.id, in: cards)
+                            .shareSheet(item: shareLinkMetadataBinding(for: reaction)) { [LinkMetadataItemSource(metadata: $0)] }
+                        }
+                    } header: {
+                        if pinnedReactions?.isEmpty == false {
+                            Divider()
+                                // 18 points from the cards on each side, counting the grid's spacing.
+                                .padding(.vertical, 18 - spacing)
+                        }
                     }
                 }
 
@@ -115,6 +126,8 @@ extension ReactionsView {
                     .padding(.horizontal)
             }
             .padding()
+            // Pinning and unpinning move the card between the two groups.
+            .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: pinnedReactions?.map(\.id))
             .onAppear {
                 shouldDisplayPinBanner = !AppPersistentMemory.shared.hasSeenPinReactionsBanner()
                 shouldDisplayFoldersPromoBanner = !AppPersistentMemory.shared.hasSeenFoldersPromoBanner()
