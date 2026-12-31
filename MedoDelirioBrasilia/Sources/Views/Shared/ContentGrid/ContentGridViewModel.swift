@@ -499,6 +499,9 @@ extension ContentGridViewModel {
     private func addSelectedToFavorites() {
         guard selectionKeeper.count > 0 else { return }
         selectionKeeper.forEach { selectedSound in
+            // toggleFavorite flips state, so skip ones already favorited to
+            // avoid un-favoriting them in a mixed selection.
+            guard !favoritesKeeper.contains(selectedSound) else { return }
             playable.toggleFavorite(selectedSound, isPartOfSelection: true)
         }
     }
