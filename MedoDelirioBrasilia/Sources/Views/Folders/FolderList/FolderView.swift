@@ -51,87 +51,83 @@ extension FolderView {
         /// grid card is the only caller that wants a smaller icon.
         var scale: CGFloat = 1
 
-        /// Grain tinted from the folder's own color rather than plain black, so it
-        /// reads as texture on that folder's paper instead of a generic shadow.
-        private var grainColor: Color {
-            color.darkened(by: 0.22).opacity(0.5)
-        }
-
-        /// Tab top-left, flat top edge, then the "hill" — the tab's right side
-        /// curving down into the body's flat top edge, macOS Finder style —
-        /// then normal rounded corners the rest of the way around.
-        private var backShape: FolderBackShape {
-            FolderBackShape(
-                tabWidth: 64 * scale,
-                tabHeight: 20 * scale,
-                hillRun: 30 * scale,
-                tabCornerRadius: 16 * scale,
-                bodyCornerRadius: 20 * scale
-            )
-        }
+        private var backShape: FolderBackShape { .standard(scale: scale) }
+        private var flapShape: RoundedRectangle { RoundedRectangle(cornerRadius: 22 * scale, style: .continuous) }
+        private var backColor: Color { color.deepened(by: 0.06, saturation: 1.9) }
 
         var body: some View {
-            ZStack(alignment: .top) {
-                backShape
-                    .fill(color)
-                    .overlay { SpeckleOverlay(color: grainColor) }
-                    .clipShape(backShape)
-                    .frame(height: 150 * scale)
+            inside
+                .overlay(alignment: .bottom) { flap }
+                .padding(.horizontal, 3 * scale)
+        }
 
-                if !isEmpty {
-                    VStack {
-                        Spacer()
-                            .frame(height: 24 * scale)
-
-                        RoundedRectangle(cornerRadius: 20 * scale, style: .continuous)
-                            .fill(Color.white)
-                            .frame(height: 55 * scale)
-                            .padding(.horizontal, 14 * scale)
-                            .shadow(color: .black.opacity(0.12), radius: 1)
+        /// The back and the papers, which the flap covers from the middle down.
+        private var inside: some View {
+            backShape
+                .fill(backColor)
+                .overlay(alignment: .top) {
+                    if !isEmpty {
+                        PapersView(tint: color.mix(with: .white, by: 0.6), scale: scale)
                     }
                 }
-            }
-            .overlay(alignment: .bottom) {
-                let flapShape = RoundedRectangle(cornerRadius: 20 * scale, style: .continuous)
+                .clipShape(backShape)
+                .frame(height: 150 * scale)
+        }
 
-                flapShape
-                    .fill(color)
-                    .frame(height: 110 * scale)
-                    .overlay { SpeckleOverlay(color: grainColor) }
-                    .clipShape(flapShape)
-                    .padding(.horizontal, .spacing(.nano))
-                    .modifier(PerspectiveModifier())
-                    .shadow(radius: 3, y: -1)
-                    .overlay {
-                        Text(emoji)
-                            .font(.system(size: 48 * scale))
-                    }
-                    .offset(y: 3 * scale)
-            }
-            .compositingGroup()
-            .padding(.horizontal, .spacing(.nano))
+        /// Frosted: you can make out the papers through it.
+        private var flap: some View {
+            Color.clear
+                .frame(height: 110 * scale)
+                // The inside again, blurred, lined up with the sharp one behind it. A material
+                // would pick up the screen's background too, and look gray in dark mode.
+                .overlay(alignment: .bottom) {
+                    inside
+                        .blur(radius: 9 * scale)
+                        .background(backColor)
+                }
+                .overlay { color.mix(with: .white, by: 0.3).opacity(0.62) }
+                .clipShape(flapShape)
+                .overlay { flapShape.strokeBorder(.white.opacity(0.45), lineWidth: 1) }
+                .overlay {
+                    Text(emoji)
+                        .font(.system(size: 50 * scale))
+                }
         }
     }
 
-    /// Grain is drawn as a plain `Canvas` overlay the same size as its shape's frame,
-    /// which — unlike the shape itself — has square corners and no clipping of its
-    /// own. Without an explicit `.clipShape` matching the shape it sits on, specks land
-    /// in the corner margins the shape doesn't cover and appear to float outside it.
-    struct SpeckleOverlay: View {
+    /// Two sheets peeking out from behind the flap, for folders with something in them.
+    private struct PapersView: View {
 
-        var color: Color = .black.opacity(0.1)
+        /// The color of the sheet at the back. The one in front is white.
+        let tint: Color
+        let scale: CGFloat
+
+        private var sheet: RoundedRectangle { RoundedRectangle(cornerRadius: 13 * scale, style: .continuous) }
 
         var body: some View {
-            Canvas { context, size in
-                for _ in 0..<200 {
-                    let x = CGFloat.random(in: 0..<size.width)
-                    let y = CGFloat.random(in: 0..<size.height)
-                    let diameter = CGFloat.random(in: 0.5...1.9)
-                    let rect = CGRect(x: x, y: y, width: diameter, height: diameter)
-                    context.fill(Path(ellipseIn: rect), with: .color(color))
-                }
+            ZStack(alignment: .top) {
+                sheet
+                    .fill(tint)
+                    .padding(.horizontal, 22 * scale)
+
+                sheet
+                    .fill(.white)
+                    .padding(.horizontal, 13 * scale)
+                    .offset(y: 7 * scale)
             }
+            .frame(height: 80 * scale)
+            .padding(.top, 24 * scale)
         }
+    }
+}
+
+private extension Color {
+
+    /// Darker without going gray, which is what mixing in black does to a pastel.
+    func deepened(by amount: Double, saturation: Double) -> Color {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return Color(hue: h, saturation: min(1, s * saturation), brightness: max(0, b - amount), opacity: a)
     }
 }
 
@@ -192,17 +188,17 @@ struct FolderBackShape: Shape {
     }
 }
 
-struct PerspectiveModifier: ViewModifier {
+extension FolderBackShape {
 
-    func body(content: Content) -> some View {
-        content
-            .rotation3DEffect(
-                .degrees(10),
-                axis: (x: -1.0, y: 0.0, z: 0.0),
-                anchor: .center,
-                anchorZ: 0,
-                perspective: 1
-            )
+    /// The folder every screen draws. The numbers are for a folder 150 points tall.
+    static func standard(scale: CGFloat) -> FolderBackShape {
+        FolderBackShape(
+            tabWidth: 62 * scale,
+            tabHeight: 18 * scale,
+            hillRun: 30 * scale,
+            tabCornerRadius: 17 * scale,
+            bodyCornerRadius: 24 * scale
+        )
     }
 }
 

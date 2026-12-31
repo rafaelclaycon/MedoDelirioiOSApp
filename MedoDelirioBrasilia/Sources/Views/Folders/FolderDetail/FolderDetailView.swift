@@ -303,7 +303,6 @@ extension FolderDetailView {
         private var colorfulFill: some View {
             Rectangle()
                 .fill(color)
-                .overlay { FolderView.SpeckleOverlay() }
         }
     }
 

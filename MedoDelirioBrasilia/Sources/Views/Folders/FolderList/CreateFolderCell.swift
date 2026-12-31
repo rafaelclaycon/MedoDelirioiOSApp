@@ -16,24 +16,18 @@ struct CreateFolderCell: View {
 
     var body: some View {
         VStack(spacing: .spacing(.xSmall)) {
-            FolderBackShape(
-                tabWidth: 64 * scale,
-                tabHeight: 20 * scale,
-                hillRun: 30 * scale,
-                tabCornerRadius: 16 * scale,
-                bodyCornerRadius: 20 * scale
-            )
-            .stroke(.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [7, 6]))
-            .padding(1)
-            .frame(height: 150 * scale)
-            .overlay {
-                Image(systemName: "plus")
-                    .font(.system(size: 34 * scale, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    // Centers it on the folder's body, below the tab.
-                    .offset(y: 10 * scale)
-            }
-            .padding(.horizontal, .spacing(.nano))
+            FolderBackShape.standard(scale: scale)
+                .stroke(.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [7, 6]))
+                .padding(1)
+                .frame(height: 150 * scale)
+                .overlay {
+                    Image(systemName: "plus")
+                        .font(.system(size: 34 * scale, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        // Centers it on the folder's body, below the tab.
+                        .offset(y: 10 * scale)
+                }
+                .padding(.horizontal, .spacing(.nano))
 
             Text("Do Zero")
                 .font(.headline)

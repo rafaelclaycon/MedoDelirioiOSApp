@@ -159,15 +159,13 @@ extension FolderInfoEditingView {
             )
             .frame(width: 180 * scale)
             // Matches where FolderIcon centers its own emoji at this scale: within
-            // the flap specifically, not the icon's full height — the flap is a
-            // `.frame(height: 110 * scale)` bottom overlay offset down by `3 * scale`,
-            // not the vertical center of the whole (taller, tab-included) icon.
+            // the flap specifically, not the icon's full height. The flap is the bottom
+            // `110 * scale` of the (taller, tab-included) icon.
             .overlay(alignment: .bottom) {
                 TextField("", text: $symbol)
                     .font(.system(size: 44 * scale))
                     .multilineTextAlignment(.center)
                     .frame(height: 110 * scale)
-                    .offset(y: 3 * scale)
                     .onReceive(Just(symbol)) { _ in
                         limitSymbolText(1)
                     }
