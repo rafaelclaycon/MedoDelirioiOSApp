@@ -32,6 +32,7 @@ struct BookmarkEditView: View {
                     HStack {
                         Image(systemName: "bookmark.fill")
                             .foregroundStyle(Color.rubyRed)
+                            .accessibilityHidden(true) // Decorative; the timestamp conveys it.
                         Text(bookmark.formattedTimestamp)
                             .monospacedDigit()
                     }

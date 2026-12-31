@@ -68,6 +68,7 @@ struct NowPlayingBookmarksCanvas: View {
             Image(systemName: "bookmark")
                 .font(.system(size: 36))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true) // Decorative; "bookmark" reads as "Favorito" in pt-BR.
 
             Text("Nenhum marcador adicionado")
                 .font(.subheadline)
@@ -81,6 +82,7 @@ struct NowPlayingBookmarksCanvas: View {
             Image(systemName: "bookmark.fill")
                 .foregroundStyle(Color.rubyRed)
                 .font(.body)
+                .accessibilityHidden(true) // Decorative; the timestamp and title convey the row.
 
             Text(bookmark.formattedTimestamp)
                 .font(.body)
