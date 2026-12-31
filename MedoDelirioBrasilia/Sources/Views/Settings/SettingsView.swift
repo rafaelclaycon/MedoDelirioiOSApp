@@ -18,6 +18,7 @@ struct SettingsView: View {
 
     @State private var showAskForMoneyView: Bool = false
     @State private var showOnboardingPreview: Bool = false
+    @State private var showBetaAlert: Bool = false
     @State private var toast: Toast?
     @State private var donors: [Donor]? = nil
     /// Written from the chapter list's "Ocultar capítulos" action; this is the
@@ -191,6 +192,24 @@ struct SettingsView: View {
                         }
                     }
                     .buttonStyle(.plain)
+
+                    Button {
+                        showBetaAlert = true
+                    } label: {
+                        HStack {
+                            Label {
+                                Text("Testar versões beta")
+                            } icon: {
+                                Image(systemName: "flask")
+                                    .foregroundStyle(.blue)
+                            }
+                            Spacer()
+                            Image(systemName: "arrow.up.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 Section {
@@ -233,6 +252,18 @@ struct SettingsView: View {
                 }
             }
             .toast($toast)
+            .alert("Testar a versão beta?", isPresented: $showBetaAlert) {
+                Button("Abrir TestFlight") {
+                    Task {
+                        OpenUtility.open(link: "https://testflight.apple.com/join/rMQ3yVaX")
+                        await SettingsView.sendAnalytics(for: "didTapTestFlightButton")
+                    }
+                }
+
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("A beta é um app separado e fica instalada junto com a versão da App Store. Às vezes ela está atrás da versão oficial, e o conteúdo pode ser diferente dependendo do que estiver em teste.")
+            }
             .sheet(isPresented: $showOnboardingPreview) {
                 OnboardingView()
             }
