@@ -479,10 +479,6 @@ struct MainView: View {
                 dismissSheet: {
                     folderForEditing = nil
                     updateFolderList = true
-                    // The sidebar folder list only reloads on `.onAppear`, which
-                    // doesn't fire again while the app stays open, so refresh it
-                    // here too or a newly created folder won't show until relaunch.
-                    Task { await sidebarFoldersViewModel.onFoldersChanged() }
                 }
             )
         }
@@ -780,6 +776,20 @@ struct MainView: View {
         .onAppear {
             Task {
                 await sidebarFoldersViewModel.onViewAppeared()
+            }
+        }
+        // The sidebar folder list is driven by sidebarFoldersViewModel, which
+        // otherwise only loads in .onAppear. Folder create/edit/delete all flip
+        // updateFolderList, so reload the sidebar here too, and reset the flag
+        // from this always-alive view: the Todas as Pastas grid resets it only
+        // while it's on screen, so a change made from another tab would leave it
+        // stuck true and the next change wouldn't re-trigger any reload.
+        .onChange(of: updateFolderList) {
+            if updateFolderList {
+                Task {
+                    await sidebarFoldersViewModel.onFoldersChanged()
+                    updateFolderList = false
+                }
             }
         }
     }
