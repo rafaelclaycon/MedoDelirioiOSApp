@@ -89,7 +89,7 @@ struct StandaloneFavoritesView: View {
                         .frame(height: .spacing(.large))
                 }
                 .padding(.horizontal, .spacing(.medium))
-                .navigationTitle(Text("Favoritos"))
+                .navigationTitle(Text("Favoritas"))
                 .toolbar {
                     LeadingToolbarControls(
                         isSelecting: currentContentListMode.wrappedValue == .selection,
