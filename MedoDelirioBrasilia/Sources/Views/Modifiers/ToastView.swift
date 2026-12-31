@@ -16,8 +16,10 @@ public enum ToastType {
     case silenced
 }
 
-public struct Toast {
+public struct Toast: Identifiable {
 
+    /// Tells one toast from the next, even when they say the same thing.
+    public let id = UUID()
     public let message: String
     public let type: ToastType
 
@@ -107,6 +109,14 @@ extension ToastView {
         @Binding private var toast: Toast?
         let isTop: Bool
 
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        private var edge: Edge { isTop ? .top : .bottom }
+
+        private var transition: AnyTransition {
+            reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
+        }
+
         public init(
             _ toast: Binding<Toast?>,
             isTop: Bool = false
@@ -118,38 +128,53 @@ extension ToastView {
         public func body(content: Content) -> some View {
             content
                 .overlay(alignment: isTop ? .top : .bottom) {
-                    if let toast {
-                        MainLabel(toast: toast)
-                            .onAppear {
-                                switch toast.type {
-                                case .success:
-                                    HapticFeedback.success()
-                                case .warning:
-                                    HapticFeedback.warning()
-                                case .wait:
-                                    HapticFeedback.warning()
-                                case .thankYou:
-                                    HapticFeedback.success()
-                                case .silenced:
-                                    HapticFeedback.warning()
+                    // The animation sits outside the `if`, or the toast would come and go without it.
+                    ZStack {
+                        if let toast {
+                            MainLabel(toast: toast)
+                                .onAppear {
+                                    playHaptic(for: toast.type)
+                                    dismissLater(toast)
                                 }
-
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                                    self.toast = nil
-                                }
-                            }
-                            .animation(.easeInOut, value: self.toast != nil)
-                            .gesture(
-                                DragGesture(minimumDistance: 30)
-                                    .onEnded { value in
-                                        if value.translation.height < 0 {
-                                            self.toast = nil
+                                .gesture(
+                                    DragGesture(minimumDistance: 30)
+                                        .onEnded { value in
+                                            if isTowardEdge(value.translation.height) {
+                                                self.toast = nil
+                                            }
                                         }
-                                    }
-                            )
-                            .dynamicTypeSize(.xSmall ... .accessibility1)
+                                )
+                                .dynamicTypeSize(.xSmall ... .accessibility1)
+                                // A toast that replaces another gets its own haptic and its full time.
+                                .id(toast.id)
+                                .transition(transition)
+                        }
                     }
+                    .animation(.snappy(duration: 0.35), value: toast?.id)
                 }
+        }
+
+        private func playHaptic(for type: ToastType) {
+            switch type {
+            case .success, .thankYou:
+                HapticFeedback.success()
+            case .warning, .wait, .silenced:
+                HapticFeedback.warning()
+            }
+        }
+
+        private func dismissLater(_ shownToast: Toast) {
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                // By now another toast may have taken its place, with its own time to run.
+                guard toast?.id == shownToast.id else { return }
+                toast = nil
+            }
+        }
+
+        /// Swiping a toast away means sending it back where it came from.
+        private func isTowardEdge(_ verticalTranslation: CGFloat) -> Bool {
+            isTop ? verticalTranslation < 0 : verticalTranslation > 0
         }
     }
 }
