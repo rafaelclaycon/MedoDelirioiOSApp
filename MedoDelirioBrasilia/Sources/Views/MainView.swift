@@ -756,22 +756,25 @@ struct MainView: View {
             .frame(maxWidth: 700)
         }
         .tabViewSidebarHeader {
-            HStack(spacing: .spacing(.small)) {
+            HStack {
+                Text("Medo e Delírio")
+                    .font(.title)
+                    .bold()
+
+                Spacer()
+            }
+        }
+        .tabViewSidebarFooter {
+            HStack {
                 Button {
                     isShowingSettingsSheet.toggle()
                 } label: {
                     Label("Configurações", systemImage: "gearshape")
-                        .labelStyle(.iconOnly)
                 }
-
-                Text("Medo e Delírio")
-                    .font(.title)
-                    .bold()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
 
                 Spacer()
             }
+            .padding(.top, 30)
         }
         .onAppear {
             Task {
