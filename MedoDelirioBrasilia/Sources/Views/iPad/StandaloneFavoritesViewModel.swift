@@ -56,7 +56,9 @@ extension StandaloneFavoritesViewModel {
     }
 
     public func onFavoriteRemoved() {
-        loadContent()
+        withAnimation(.snappy) {
+            loadContent()
+        }
     }
 
     /// Another device's change arrived, or a backup was restored.

@@ -67,7 +67,9 @@ extension FolderDetailViewModel {
     }
 
     public func onContentWasRemovedFromFolder() {
-        loadContent()
+        withAnimation(.snappy) {
+            loadContent()
+        }
     }
 }
 

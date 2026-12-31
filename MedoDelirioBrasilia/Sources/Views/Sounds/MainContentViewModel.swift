@@ -158,7 +158,9 @@ extension MainContentViewModel {
     }
 
     public func onFavoritesChanged() {
-        loadContent()
+        withAnimation(.snappy) {
+            loadContent()
+        }
     }
 
     /// Another device's change arrived, or a backup was restored. Only the Favorites

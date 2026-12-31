@@ -135,6 +135,8 @@ struct ContentGrid<
                         }
                         // Keeps a highlighted button above its neighbors while it grows.
                         .zIndex(viewModel.highlightKeeper.contains(content.id) ? 1 : 0)
+                        // Seen when it leaves Favorites or a folder, as the others close the gap.
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
                     }
                 }
                 // Grid-specific alerts (folder operations). Uses the
