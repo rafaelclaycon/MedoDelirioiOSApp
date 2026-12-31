@@ -34,11 +34,6 @@ struct UserFolder: Hashable, Codable, Identifiable {
     var userSortPreference: Int?
     var contentCount: Int?
 
-    var isEmpty: Bool {
-        guard let contentCount else { return true }
-        return contentCount == 0
-    }
-
     /// Whether this folder only exists in memory so far. `UserFolderRepository` gives every folder
     /// a real hash when saving it. A `nil` hash means a saved folder from before hashes existed.
     var isUnsaved: Bool {

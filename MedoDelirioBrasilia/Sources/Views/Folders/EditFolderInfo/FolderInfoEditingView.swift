@@ -154,7 +154,7 @@ extension FolderInfoEditingView {
             FolderView.FolderIcon(
                 color: backgroundColor,
                 emoji: "",
-                isEmpty: true,
+                contentCount: 0,
                 scale: scale
             )
             .frame(width: 180 * scale)

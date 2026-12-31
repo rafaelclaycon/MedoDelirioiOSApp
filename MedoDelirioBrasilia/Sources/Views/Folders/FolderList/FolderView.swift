@@ -18,7 +18,7 @@ struct FolderView: View {
             FolderIcon(
                 color: folder.backgroundColor.toPastelColor(),
                 emoji: folder.symbol,
-                isEmpty: folder.isEmpty,
+                contentCount: folder.contentCount ?? 0,
                 scale: 0.85
             )
 
@@ -45,7 +45,8 @@ extension FolderView {
 
         let color: Color
         let emoji: String
-        let isEmpty: Bool
+        /// Decides how many papers stick out: none, one, or two for anything more.
+        let contentCount: Int
         /// Scales every fixed dimension below. Kept at 1 for `FolderInfoEditingView`'s
         /// preview, which sizes this view by its own explicit `.frame(width:)`; the
         /// grid card is the only caller that wants a smaller icon.
@@ -66,8 +67,12 @@ extension FolderView {
             backShape
                 .fill(backColor)
                 .overlay(alignment: .top) {
-                    if !isEmpty {
-                        PapersView(tint: color.mix(with: .white, by: 0.6), scale: scale)
+                    if contentCount > 0 {
+                        PapersView(
+                            hasSecondSheet: contentCount > 1,
+                            tint: color.mix(with: .white, by: 0.6),
+                            scale: scale
+                        )
                     }
                 }
                 .clipShape(backShape)
@@ -95,9 +100,10 @@ extension FolderView {
         }
     }
 
-    /// Two sheets peeking out from behind the flap, for folders with something in them.
+    /// The sheets peeking out from behind the flap, for folders with something in them.
     private struct PapersView: View {
 
+        let hasSecondSheet: Bool
         /// The color of the sheet at the back. The one in front is white.
         let tint: Color
         let scale: CGFloat
@@ -106,14 +112,17 @@ extension FolderView {
 
         var body: some View {
             ZStack(alignment: .top) {
-                sheet
-                    .fill(tint)
-                    .padding(.horizontal, 22 * scale)
+                if hasSecondSheet {
+                    sheet
+                        .fill(tint)
+                        .padding(.horizontal, 22 * scale)
+                }
 
                 sheet
                     .fill(.white)
                     .padding(.horizontal, 13 * scale)
-                    .offset(y: 7 * scale)
+                    // Alone, it sits a little higher, or too little of it would show.
+                    .offset(y: (hasSecondSheet ? 7 : 5) * scale)
             }
             .frame(height: 80 * scale)
             .padding(.top, 24 * scale)
