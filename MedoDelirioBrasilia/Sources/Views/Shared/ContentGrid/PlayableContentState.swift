@@ -317,12 +317,12 @@ extension PlayableContentState {
         do {
             // Already a favorite, from another device or another screen: just show it.
             guard try !contentRepository.favoriteExists(contentId) else {
-                favoritesKeeper.insert(contentId)
+                showAsFavorite(contentId)
                 return false
             }
 
             try contentRepository.insert(favorite: newFavorite)
-            favoritesKeeper.insert(newFavorite.contentId)
+            showAsFavorite(newFavorite.contentId)
             return true
         } catch {
             print("Issue saving Favorite '\(newFavorite.contentId)': \(error.localizedDescription)")
@@ -330,10 +330,20 @@ extension PlayableContentState {
         }
     }
 
+    /// Animated here rather than in the view, so hearts only pop when someone taps, not every
+    /// time a grid loads its favorites.
+    private func showAsFavorite(_ contentId: String) {
+        withAnimation(.bouncy(duration: 0.35)) {
+            _ = favoritesKeeper.insert(contentId)
+        }
+    }
+
     private func removeFromFavorites(contentId: String) {
         do {
             try contentRepository.deleteFavorite(contentId)
-            favoritesKeeper.remove(contentId)
+            withAnimation(.snappy(duration: 0.25)) {
+                _ = favoritesKeeper.remove(contentId)
+            }
         } catch {
             print("Issue removing Favorite '\(contentId)'.")
         }

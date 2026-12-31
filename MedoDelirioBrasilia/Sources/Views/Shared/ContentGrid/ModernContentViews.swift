@@ -107,6 +107,7 @@ struct ModernContent {
                             isSelected ? .blue : isFavorite ? Color.red.opacity(0.7) : color,
                             lineWidth: isSelected ? 3 : isFavorite ? 2 : 1
                         )
+                        .animation(.snappy(duration: 0.2), value: isSelected)
                 }
         }
     }
@@ -156,6 +157,10 @@ extension ModernContent {
             } else {
                 return nowPlaying.contains(content.id) ? .playing : .regular
             }
+        }
+
+        private var isSelecting: Bool {
+            currentMode == .upForSelection || currentMode == .selected
         }
 
         private var isFavorite: Bool {
@@ -236,40 +241,25 @@ extension ModernContent {
                     }
                     .frame(height: itemHeight)
                 }
-
-                if currentMode == .upForSelection {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Spacer()
-                            RoundCheckbox(
-                                selected: .constant(false),
-                                color: content.primaryColor
-                            )
-                            .padding(.trailing, 10)
-                            .padding(.bottom, 10)
-                        }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                ZStack {
+                    if isSelecting {
+                        RoundCheckbox(
+                            selected: .constant(currentMode == .selected),
+                            color: content.primaryColor
+                        )
+                        .padding(.trailing, 10)
+                        .padding(.bottom, 10)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
                     }
-                    .frame(height: itemHeight)
-                } else if currentMode == .selected {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Spacer()
-                            RoundCheckbox(
-                                selected: .constant(true),
-                                color: content.primaryColor
-                            )
-                            .padding(.trailing, 10)
-                            .padding(.bottom, 10)
-                        }
-                    }
-                    .frame(height: itemHeight)
                 }
+                .animation(.snappy(duration: 0.25), value: isSelecting)
             }
             .overlay(alignment: .bottomTrailing) {
                 if isFavorite, currentMode == .regular {
                     FavoriteOverlay()
+                        .transition(.scale(scale: 0.3).combined(with: .opacity))
                 }
             }
             .overlay {

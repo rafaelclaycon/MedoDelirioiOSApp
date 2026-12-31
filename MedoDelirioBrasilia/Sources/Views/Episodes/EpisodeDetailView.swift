@@ -121,6 +121,7 @@ struct EpisodeDetailView: View {
                 } label: {
                     Image(systemName: favoritesStore.isFavorite(episode.id) ? "star.fill" : "star")
                         .foregroundStyle(favoritesStore.isFavorite(episode.id) ? .yellow : .primary)
+                        .contentTransition(.symbolEffect(.replace))
                 }
                 .accessibilityLabel(favoritesStore.isFavorite(episode.id) ? "Remover dos favoritos" : "Adicionar aos favoritos")
             }

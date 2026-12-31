@@ -19,14 +19,16 @@ struct RoundCheckbox: View {
     var body: some View {
         ZStack {
             if selected {
-                Circle()
-                    .fill(.blue)
-                    .frame(width: circleSize, height: circleSize)
-                
-                Image(systemName: "checkmark")
-                    .foregroundColor(.white)
-                    .font(.system(size: 15).bold())
-                    .frame(width: circleSize, height: circleSize)
+                ZStack {
+                    Circle()
+                        .fill(.blue)
+
+                    Image(systemName: "checkmark")
+                        .foregroundColor(.white)
+                        .font(.system(size: 15).bold())
+                }
+                .frame(width: circleSize, height: circleSize)
+                .transition(.scale(scale: 0.4).combined(with: .opacity))
             } else {
                 Circle()
                     .stroke(colorScheme == .dark ? .white : color.darkened(by: 0.5), lineWidth: 1.7)
@@ -34,6 +36,7 @@ struct RoundCheckbox: View {
                     .opacity(colorScheme == .dark ? 1.0 : 0.7)
             }
         }
+        .animation(.bouncy(duration: 0.3), value: selected)
         .onTapGesture {
             selected.toggle()
         }

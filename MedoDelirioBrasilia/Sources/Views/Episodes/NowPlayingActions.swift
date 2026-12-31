@@ -52,6 +52,7 @@ enum NowPlayingActions {
             } label: {
                 Image(systemName: isFavorite ? "star.fill" : "star")
                     .foregroundStyle(isFavorite ? .yellow : .primary)
+                    .contentTransition(.symbolEffect(.replace))
             }
             .accessibilityLabel(isFavorite ? "Desfavoritar episódio" : "Favoritar episódio")
         }
