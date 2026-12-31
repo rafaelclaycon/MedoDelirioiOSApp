@@ -26,7 +26,9 @@ struct EpisodeNotificationsBannerView: View {
         switch result {
         case .success:
             Task { await AnalyticsService().send(originatingScreen: "EpisodesBanner", action: "episode_notifications_opted_in") }
-            isBeingShown = false
+            withAnimation {
+                isBeingShown = false
+            }
         case .failure:
             toast = Toast(
                 message: "Não foi possível ativar as notificações de episódios. Tente novamente.",
@@ -81,7 +83,9 @@ struct EpisodeNotificationsBannerView: View {
             Button {
                 Task { await AnalyticsService().send(originatingScreen: "EpisodesBanner", action: "episode_notifications_banner_dismissed") }
                 AppPersistentMemory.shared.setHasDismissedEpisodeNotificationsBanner(to: true)
-                isBeingShown = false
+                withAnimation {
+                    isBeingShown = false
+                }
             } label: {
                 Image(systemName: "xmark")
                     .foregroundColor(

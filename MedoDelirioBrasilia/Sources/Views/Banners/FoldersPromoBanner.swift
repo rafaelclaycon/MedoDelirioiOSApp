@@ -90,7 +90,9 @@ struct FoldersPromoBanner: View {
 
     private func dismiss() {
         AppPersistentMemory.shared.setHasSeenFoldersPromoBanner(to: true)
-        isBeingShown = false
+        withAnimation {
+            isBeingShown = false
+        }
     }
 }
 

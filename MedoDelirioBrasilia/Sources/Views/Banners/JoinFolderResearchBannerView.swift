@@ -29,7 +29,9 @@ struct JoinFolderResearchBannerView: View {
                     },
                     onDontJoinSelected: {
                         AppPersistentMemory.shared.setHasDismissedJoinFolderResearchBanner(to: true)
-                        displayMe = false
+                        withAnimation {
+                            displayMe = false
+                        }
                     }
                 )
             case .sendingInfo:
@@ -39,7 +41,9 @@ struct JoinFolderResearchBannerView: View {
                     isDark: colorScheme == .dark,
                     onCloseSelected: {
                         AppPersistentMemory.shared.setHasDismissedJoinFolderResearchBanner(to: true)
-                        displayMe = false
+                        withAnimation {
+                            displayMe = false
+                        }
                     }
                 )
             case .errorSending:
@@ -47,7 +51,9 @@ struct JoinFolderResearchBannerView: View {
                     isDark: colorScheme == .dark,
                     onCloseSelected: {
                         AppPersistentMemory.shared.setHasDismissedJoinFolderResearchBanner(to: true)
-                        displayMe = false
+                        withAnimation {
+                            displayMe = false
+                        }
                     },
                     onTryAgainSelected: {
                         Task {
