@@ -30,16 +30,12 @@ final class UserFolderRepository: UserFolderRepositoryProtocol {
 
     private let database: LocalDatabaseProtocol
 
-    private var allFolders: [UserFolder]?
-
     // MARK: - Initializer
 
     init(
         database: LocalDatabaseProtocol
     ) {
         self.database = database
-        self.allFolders = []
-        loadAllFolders()
     }
 
     func allFolders() async throws -> [UserFolder] {
@@ -53,7 +49,7 @@ final class UserFolderRepository: UserFolderRepositoryProtocol {
     }
 
     func folders(matchingName name: String) -> [UserFolder]? {
-        guard let allFolders else { return nil }
+        guard let allFolders = currentFolders() else { return nil }
         let normalizedSearch = name.normalizedForSearch()
         return allFolders.filter { folder in
             folder.name.normalizedForSearch().contains(normalizedSearch)
@@ -61,7 +57,7 @@ final class UserFolderRepository: UserFolderRepositoryProtocol {
     }
 
     func folders(fuzzyMatchingName name: String) -> [ScoredItem<UserFolder>]? {
-        guard let allFolders else { return nil }
+        guard let allFolders = currentFolders() else { return nil }
         let scored = allFolders
             .compactMap { folder -> ScoredItem<UserFolder>? in
                 let score = FuzzyMatcher.score(query: name, against: folder.name)
@@ -76,7 +72,6 @@ final class UserFolderRepository: UserFolderRepositoryProtocol {
         var newFolder = userFolder
         newFolder.changeHash = FolderResearchProvider.hash(userFolder.folderHash([]))
         try database.insert(newFolder)
-        loadAllFolders()
     }
 
     func insert(contentId: String, intoUserFolder userFolderId: String) throws {
@@ -92,12 +87,10 @@ final class UserFolderRepository: UserFolderRepositoryProtocol {
         let contents = try database.contentsInside(userFolder: folder.id)
         folder.changeHash = folder.folderHash(contents.map { $0.contentId })
         try database.update(folder)
-        loadAllFolders()
     }
 
     func delete(_ folderId: String) throws {
         try database.deleteUserFolder(withId: folderId)
-        loadAllFolders()
     }
 
     func deleteUserContentFromFolder(withId folderId: String, contentId: String) throws {
@@ -114,11 +107,14 @@ final class UserFolderRepository: UserFolderRepositoryProtocol {
 
 extension UserFolderRepository {
 
-    private func loadAllFolders() {
+    /// Read from the database every time. Most screens make a repository of their own, so a copy
+    /// kept here would miss the changes made through the others.
+    private func currentFolders() -> [UserFolder]? {
         do {
-            allFolders = try database.allFolders()
+            return try database.allFolders()
         } catch {
             debugPrint(error)
+            return nil
         }
     }
 }
