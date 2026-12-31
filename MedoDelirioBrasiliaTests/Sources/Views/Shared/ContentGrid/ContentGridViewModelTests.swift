@@ -394,4 +394,21 @@ struct ContentGridViewModelTests {
         #expect(h.refreshCount == 1)
         #expect(h.listMode == .regular)
     }
+
+    @MainActor
+    @Test func onAddRemoveManyFromFavorites_withMixedSelection_keepsAlreadyFavoritedAndAddsTheRest() async throws {
+        let h = Harness()
+        h.content.fakeFavorites = [Favorite(contentId: "a", dateAdded: Date())]
+        let sut = makeSUT(h, screen: .mainContentView, initialMode: .selection)
+        sut.favoritesKeeper = ["a"] // "a" is already a favorite, "b" is not.
+        sut.selectionKeeper = ["a", "b"]
+
+        await sut.onAddRemoveManyFromFavoritesSelected(isFavoritesOnlyView: false)
+
+        // The add path must favorite "b" without toggling "a" back off.
+        #expect(sut.favoritesKeeper == ["a", "b"])
+        #expect(Set(try h.content.favorites().map(\.contentId)) == ["a", "b"])
+        #expect(h.analytics.sentEvents.map(\.action) == ["didAddManySoundsToFavorites(2)"])
+        #expect(h.listMode == .regular)
+    }
 }
