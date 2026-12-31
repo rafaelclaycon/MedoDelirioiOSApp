@@ -15,23 +15,28 @@ extension MostSharedByAudienceView {
     class ViewModel {
 
         var soundsState: LoadingState<[TopChartItem]> = .loading
+        /// While true, the ranking on screen is the previous one, and a new one is on its way.
+        var isReloadingSounds: Bool = false
         var soundsTimeInterval: TrendsTimeInterval = TrendsService.defaultSoundsTimeInterval
         var soundsMetric: TrendsMetric = .shares
         var soundsLastCheckDate: Date = Date(timeIntervalSince1970: 0)
         var soundsLastCheckString: String = ""
 
         var songsState: LoadingState<[TopChartItem]> = .loading
+        var isReloadingSongs: Bool = false
         var songsTimeInterval: TrendsTimeInterval = TrendsService.defaultSongsTimeInterval
         var songsMetric: TrendsMetric = .shares
         var songsLastCheckDate: Date = Date(timeIntervalSince1970: 0)
         var songsLastCheckString: String = ""
 
         var episodesState: LoadingState<[TopChartItem]> = .loading
+        var isReloadingEpisodes: Bool = false
         var episodesTimeInterval: TrendsTimeInterval = TrendsService.defaultEpisodesTimeInterval
         var episodesLastCheckDate: Date = Date(timeIntervalSince1970: 0)
         var episodesLastCheckString: String = ""
 
         var reactionsState: LoadingState<[TopChartReaction]> = .loading
+        var isReloadingReactions: Bool = false
         var reactionsLastCheckDate: Date = Date(timeIntervalSince1970: 0)
         var reactionsLastCheckString: String = ""
 
@@ -115,41 +120,67 @@ extension MostSharedByAudienceView.ViewModel {
     }
 
     private func loadSoundsList() async {
-        soundsState = .loading
+        let metric = soundsMetric
+        let timeInterval = soundsTimeInterval
+        // Someone may pick another period before this one arrives, and that has its own load.
+        var isStillWanted: Bool { metric == soundsMetric && timeInterval == soundsTimeInterval }
+
+        if case .loaded = soundsState {
+            isReloadingSounds = true
+        } else {
+            soundsState = .loading
+        }
+
         do {
             let soundRanking = try await ranking(
                 for: .sounds,
-                metric: soundsMetric,
-                in: soundsTimeInterval
+                metric: metric,
+                in: timeInterval
             ).ranked
 
+            guard isStillWanted else { return }
             soundsState = .loaded(soundRanking)
 
             soundsLastCheckDate = .now
             updateSoundsLastUpdatedAtString()
         } catch {
             print(error)
+            guard isStillWanted else { return }
             soundsState = .error(error.localizedDescription)
         }
+        isReloadingSounds = false
     }
 
     private func loadSongsList() async {
-        songsState = .loading
+        let metric = songsMetric
+        let timeInterval = songsTimeInterval
+        // Someone may pick another period before this one arrives, and that has its own load.
+        var isStillWanted: Bool { metric == songsMetric && timeInterval == songsTimeInterval }
+
+        if case .loaded = songsState {
+            isReloadingSongs = true
+        } else {
+            songsState = .loading
+        }
+
         do {
             let songRanking = try await ranking(
                 for: .songs,
-                metric: songsMetric,
-                in: songsTimeInterval
+                metric: metric,
+                in: timeInterval
             ).ranked
 
+            guard isStillWanted else { return }
             songsState = .loaded(songRanking)
 
             songsLastCheckDate = .now
             updateSongsLastUpdatedAtString()
         } catch {
             print(error)
+            guard isStillWanted else { return }
             songsState = .error(error.localizedDescription)
         }
+        isReloadingSongs = false
     }
 
     private func ranking(
@@ -166,24 +197,41 @@ extension MostSharedByAudienceView.ViewModel {
     }
 
     private func loadEpisodesList() async {
-        episodesState = .loading
+        let timeInterval = episodesTimeInterval
+        // See `loadSoundsList()`.
+        var isStillWanted: Bool { timeInterval == episodesTimeInterval }
+
+        if case .loaded = episodesState {
+            isReloadingEpisodes = true
+        } else {
+            episodesState = .loading
+        }
+
         do {
             let episodeRanking = try await trendsService.episodePlayStats(
-                in: episodesTimeInterval
+                in: timeInterval
             ).ranked
 
+            guard isStillWanted else { return }
             episodesState = .loaded(episodeRanking)
 
             episodesLastCheckDate = .now
             updateEpisodesLastUpdatedAtString()
         } catch {
             print(error)
+            guard isStillWanted else { return }
             episodesState = .error(error.localizedDescription)
         }
+        isReloadingEpisodes = false
     }
 
     private func loadReactionsGrid() async {
-        reactionsState = .loading
+        if case .loaded = reactionsState {
+            isReloadingReactions = true
+        } else {
+            reactionsState = .loading
+        }
+
         do {
             let ranking = try await trendsService.reactionsStats()
             reactionsState = .loaded(ranking)
@@ -194,6 +242,7 @@ extension MostSharedByAudienceView.ViewModel {
             print(error)
             reactionsState = .error(error.localizedDescription)
         }
+        isReloadingReactions = false
     }
 
     private func updateSoundsLastUpdatedAtString() {

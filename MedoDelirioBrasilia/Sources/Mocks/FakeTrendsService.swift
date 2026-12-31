@@ -25,6 +25,9 @@ final class FakeTrendsService: TrendsServiceProtocol {
     var episodeError: Error?
     var reactionsError: Error?
 
+    /// Runs when a share ranking is asked for, before answering.
+    var onShareCountStats: () async -> Void = {}
+
     // Captured calls
     var shareCountCalls: [(contentType: TrendsContentType, timeInterval: TrendsTimeInterval)] = []
     var playCountCalls: [(contentType: TrendsContentType, timeInterval: TrendsTimeInterval)] = []
@@ -39,8 +42,11 @@ final class FakeTrendsService: TrendsServiceProtocol {
         in timeInterval: TrendsTimeInterval
     ) async throws -> [TopChartItem] {
         shareCountCalls.append((contentType, timeInterval))
+        // Settled before the hook, which may ask for another ranking.
+        let results = shareCountResults
+        await onShareCountStats()
         if let shareCountError { throw shareCountError }
-        return shareCountResults
+        return results
     }
 
     func playCountStats(

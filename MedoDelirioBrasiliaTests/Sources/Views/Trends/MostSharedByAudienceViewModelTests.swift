@@ -383,6 +383,68 @@ struct MostSharedByAudienceViewModelTests {
         #expect(sut.episodesState == .loaded([item("e1")]))
     }
 
+    // MARK: - Reloading over a ranking already on screen
+
+    @Test
+    func onSoundsSelectedTimeIntervalChanged_whenAlreadyLoaded_keepsTheOldRankingMeanwhile() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("new")]
+        let sut = makeSUT(trendsService: service)
+        sut.soundsState = .loaded([item("old")])
+
+        var stateMeanwhile: LoadingState<[TopChartItem]>?
+        var wasReloading = false
+        service.onShareCountStats = {
+            stateMeanwhile = sut.soundsState
+            wasReloading = sut.isReloadingSounds
+        }
+        await sut.onSoundsSelectedTimeIntervalChanged(newTimeInterval: .lastWeek)
+
+        #expect(stateMeanwhile == .loaded([item("old")]))
+        #expect(wasReloading)
+        #expect(sut.soundsState == .loaded([item("new")]))
+        #expect(!sut.isReloadingSounds)
+    }
+
+    @Test
+    func onSoundsSelectedTimeIntervalChanged_whenItFails_stopsReloading() async {
+        let service = FakeTrendsService()
+        service.shareCountError = TestError.boom
+        let sut = makeSUT(trendsService: service)
+        sut.soundsState = .loaded([item("old")])
+
+        await sut.onSoundsSelectedTimeIntervalChanged(newTimeInterval: .lastWeek)
+
+        guard case .error = sut.soundsState else {
+            Issue.record("Expected an error state, got \(sut.soundsState)")
+            return
+        }
+        #expect(!sut.isReloadingSounds)
+    }
+
+    /// Someone picks another period while the first is still loading: the slow answer is for a
+    /// period no longer selected, and must not replace the right one.
+    @Test
+    func onSoundsSelectedTimeIntervalChanged_whenAnotherPeriodIsPickedMeanwhile_ignoresTheLateAnswer() async {
+        let service = FakeTrendsService()
+        service.shareCountResults = [item("late")]
+        let sut = makeSUT(trendsService: service)
+        sut.soundsState = .loaded([item("old")])
+        sut.soundsTimeInterval = .lastWeek
+
+        service.onShareCountStats = {
+            service.onShareCountStats = {}
+            service.shareCountResults = [item("wanted")]
+            sut.soundsTimeInterval = .lastMonth
+            await sut.onSoundsSelectedTimeIntervalChanged(newTimeInterval: .lastMonth)
+        }
+        await sut.onSoundsSelectedTimeIntervalChanged(newTimeInterval: .lastWeek)
+
+        #expect(service.shareCountCalls.map(\.timeInterval) == [.lastWeek, .lastMonth])
+        #expect(sut.soundsState == .loaded([item("wanted")]))
+        #expect(!sut.isReloadingSounds)
+    }
+
     // MARK: - Last check strings
 
     @Test

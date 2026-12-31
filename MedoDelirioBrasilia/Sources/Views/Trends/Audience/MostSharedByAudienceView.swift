@@ -38,6 +38,7 @@ struct MostSharedByAudienceView: View {
                 TitledRankingView(
                     title: viewModel.soundsMetric == .shares ? "Vírgulas Mais Compartilhadas" : "Vírgulas Mais Tocadas",
                     state: viewModel.soundsState,
+                    isReloading: viewModel.isReloadingSounds,
                     timeIntervalOption: $viewModel.soundsTimeInterval,
                     lastUpdatedText: viewModel.soundsLastCheckString,
                     navigateToText: "Ir para Conteúdo",
@@ -65,6 +66,7 @@ struct MostSharedByAudienceView: View {
                 TitledRankingView(
                     title: viewModel.songsMetric == .shares ? "Músicas Mais Compartilhadas" : "Músicas Mais Tocadas",
                     state: viewModel.songsState,
+                    isReloading: viewModel.isReloadingSongs,
                     timeIntervalOption: $viewModel.songsTimeInterval,
                     lastUpdatedText: viewModel.songsLastCheckString,
                     navigateToText: "Ir para Conteúdo",
@@ -92,6 +94,7 @@ struct MostSharedByAudienceView: View {
                 TitledRankingView(
                     title: "Episódios Mais Ouvidos",
                     state: viewModel.episodesState,
+                    isReloading: viewModel.isReloadingEpisodes,
                     timeIntervalOption: $viewModel.episodesTimeInterval,
                     lastUpdatedText: viewModel.episodesLastCheckString,
                     navigateToText: "Abrir Episódio",
@@ -116,6 +119,7 @@ struct MostSharedByAudienceView: View {
                 ReactionsRankingView(
                     title: "Reações Mais Populares",
                     state: viewModel.reactionsState,
+                    isReloading: viewModel.isReloadingReactions,
                     lastUpdatedText: viewModel.reactionsLastCheckString,
                     navigateToAction: { reactionId in
                         navigateTo(reaction: reactionId)
@@ -224,6 +228,7 @@ extension MostSharedByAudienceView {
 
         let title: String
         let state: LoadingState<[TopChartItem]>
+        let isReloading: Bool
         @Binding var timeIntervalOption: TrendsTimeInterval
         let lastUpdatedText: String
         let navigateToText: String
@@ -322,52 +327,56 @@ extension MostSharedByAudienceView {
                 .padding(.top, 1)
                 .padding(.bottom)
 
-                switch state {
-                case .loading:
-                    LoadingView()
+                ZStack(alignment: .top) {
+                    switch state {
+                    case .loading:
+                        LoadingView()
 
-                case .loaded(let items):
-                    VStack(spacing: .spacing(.large)) {
-                        if items.isEmpty {
-                            NoDataToDisplayView()
-                        } else {
-                            LazyVGrid(columns: columns, spacing: 10) {
-                                ForEach(isExpanded ? items : Array(items.prefix(collapsedItemCount))) { item in
-                                    TopChartRow(item: item)
-                                        .onTapGesture {
-                                            navigateToAction(item.contentId)
-                                        }
-                                        .contextMenu {
-                                            if !usesSidebarLayout {
-                                                Button {
-                                                    navigateToAction(item.contentId)
-                                                } label: {
-                                                    Label(
-                                                        navigateToText,
-                                                        systemImage: navigateToSystemImage
-                                                    )
+                    case .loaded(let items):
+                        VStack(spacing: .spacing(.large)) {
+                            if items.isEmpty {
+                                NoDataToDisplayView()
+                            } else {
+                                LazyVGrid(columns: columns, spacing: 10) {
+                                    ForEach(isExpanded ? items : Array(items.prefix(collapsedItemCount))) { item in
+                                        TopChartRow(item: item)
+                                            .onTapGesture {
+                                                navigateToAction(item.contentId)
+                                            }
+                                            .contextMenu {
+                                                if !usesSidebarLayout {
+                                                    Button {
+                                                        navigateToAction(item.contentId)
+                                                    } label: {
+                                                        Label(
+                                                            navigateToText,
+                                                            systemImage: navigateToSystemImage
+                                                        )
+                                                    }
                                                 }
                                             }
-                                        }
+                                    }
+                                }
+                                .padding(.horizontal, .spacing(.medium))
+                                .padding(.top, -8)
+
+                                if items.count > collapsedItemCount {
+                                    showMoreOrLessButton()
                                 }
                             }
-                            .padding(.horizontal, .spacing(.medium))
-                            .padding(.top, -8)
 
-                            if items.count > collapsedItemCount {
-                                showMoreOrLessButton()
-                            }
+                            Text(lastUpdatedText)
+                                .font(.subheadline)
+                                .foregroundColor(.gray)
+                                .padding(.bottom)
                         }
+                        .reloadingRanking(isReloading)
 
-                        Text(lastUpdatedText)
-                            .font(.subheadline)
-                            .foregroundColor(.gray)
-                            .padding(.bottom)
+                    case .error:
+                        ErrorView(retryAction: retryAction)
                     }
-
-                case .error:
-                    ErrorView(retryAction: retryAction)
                 }
+                .animation(.easeInOut(duration: 0.25), value: state)
             }
         }
 
@@ -487,6 +496,7 @@ extension MostSharedByAudienceView {
 
         let title: String
         let state: LoadingState<[TopChartReaction]>
+        let isReloading: Bool
         let lastUpdatedText: String
         let navigateToAction: (String) -> Void
         let reloadAction: () -> Void
@@ -519,36 +529,40 @@ extension MostSharedByAudienceView {
                 }
                 .padding(.horizontal)
 
-                switch state {
-                case .loading:
-                    LoadingView()
+                ZStack(alignment: .top) {
+                    switch state {
+                    case .loading:
+                        LoadingView()
 
-                case .loaded(let items):
-                    // Same gap above "Última consulta" as the rankings above.
-                    VStack(spacing: .spacing(.large)) {
-                        LazyVGrid(columns: columns, spacing: spacing) {
-                            ForEach(items) { item in
-                                RankedReactionItem(
-                                    item: item
-                                )
-                                .onTapGesture {
-                                    navigateToAction(item.reaction.id)
+                    case .loaded(let items):
+                        // Same gap above "Última consulta" as the rankings above.
+                        VStack(spacing: .spacing(.large)) {
+                            LazyVGrid(columns: columns, spacing: spacing) {
+                                ForEach(items) { item in
+                                    RankedReactionItem(
+                                        item: item
+                                    )
+                                    .onTapGesture {
+                                        navigateToAction(item.reaction.id)
+                                    }
                                 }
                             }
+                            .padding([.top, .leading, .trailing])
+
+                            Text(lastUpdatedText)
+                                .font(.subheadline)
+                                .foregroundColor(.gray)
+                                .padding(.bottom)
                         }
-                        .padding([.top, .leading, .trailing])
+                        .reloadingRanking(isReloading)
 
-                        Text(lastUpdatedText)
-                            .font(.subheadline)
-                            .foregroundColor(.gray)
-                            .padding(.bottom)
+                    case .error:
+                        ErrorView(retryAction: reloadAction)
+                            // This section has no menus above, so it needs its own gap.
+                            .padding(.top, .spacing(.large))
                     }
-
-                case .error:
-                    ErrorView(retryAction: reloadAction)
-                        // This section has no menus above, so it needs its own gap.
-                        .padding(.top, .spacing(.large))
                 }
+                .animation(.easeInOut(duration: 0.25), value: state)
             }
             // The full section width, like the Reactions tab measures its whole screen.
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -640,6 +654,25 @@ extension MostSharedByAudienceView {
             // Same room below as a loaded ranking leaves under "Última consulta".
             .padding(.bottom, .spacing(.medium))
         }
+    }
+}
+
+// MARK: - Reloading
+
+private extension View {
+
+    /// Keeps the previous ranking in place, dimmed, while the new one loads, so the screen
+    /// below doesn't jump twice.
+    func reloadingRanking(_ isReloading: Bool) -> some View {
+        opacity(isReloading ? 0.35 : 1)
+            .allowsHitTesting(!isReloading)
+            .overlay {
+                if isReloading {
+                    ProgressView()
+                        .scaleEffect(1.3)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: isReloading)
     }
 }
 
