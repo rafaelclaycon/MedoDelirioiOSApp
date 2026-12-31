@@ -61,7 +61,8 @@ private struct LoadedOverlay: View {
             TranscriptOverlayView(
                 previousCue: transcriptProvider.previousCue,
                 currentCue: transcriptProvider.currentCue,
-                nextCue: transcriptProvider.nextCue
+                nextCue: transcriptProvider.nextCue,
+                isInSilentGap: transcriptProvider.isInSilentGap
             )
 
             TranscriptAIFooter(onDisableTranscripts: onDisableTranscripts)

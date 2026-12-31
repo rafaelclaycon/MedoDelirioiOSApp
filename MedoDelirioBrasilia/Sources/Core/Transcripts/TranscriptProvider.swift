@@ -23,20 +23,36 @@ final class TranscriptProvider {
     private(set) var previousCue: SRTCue?
     private(set) var currentCue: SRTCue?
     private(set) var nextCue: SRTCue?
+    /// True while playback sits in a stretch with no spoken line long enough to read as
+    /// a pause: an intro, music, or silence. Lets the view show a placeholder instead of
+    /// blank space. Brief gaps between consecutive lines stay below the threshold.
+    private(set) var isInSilentGap: Bool = false
 
     // MARK: - Private
 
     @ObservationIgnored private var cues: [SRTCue] = []
-    @ObservationIgnored private var lastCueIndex: Int?
+    @ObservationIgnored private var lastRegion: Region?
+
+    /// A gap shorter than this reads as the ordinary space between two lines, not a
+    /// pause worth marking.
+    private static let silentGapThreshold: TimeInterval = 4
+
+    /// What part of the transcript playback is in, so `update` can skip redundant work
+    /// without collapsing every gap into one (different gaps show different things).
+    private enum Region: Equatable {
+        case cue(Int)
+        case gap(nextIndex: Int?)
+    }
 
     // MARK: - Loading
 
     func load(episodeId: String?, pubDate: Date? = nil) {
         cues = []
-        lastCueIndex = nil
+        lastRegion = nil
         previousCue = nil
         currentCue = nil
         nextCue = nil
+        isInSilentGap = false
 
         guard let episodeId, !episodeId.isEmpty else {
             state = .notAvailable(reason: "Nenhum episódio selecionado.")
@@ -76,20 +92,29 @@ final class TranscriptProvider {
     func update(currentTime: TimeInterval) {
         guard !cues.isEmpty else { return }
 
-        let index = findCueIndex(for: currentTime)
+        if let index = findCueIndex(for: currentTime) {
+            guard lastRegion != .cue(index) else { return }
+            lastRegion = .cue(index)
 
-        guard index != lastCueIndex else { return }
-        lastCueIndex = index
-
-        if let index {
             previousCue = index > 0 ? cues[index - 1] : nil
             currentCue = cues[index]
             nextCue = index < cues.count - 1 ? cues[index + 1] : nil
+            // An empty or whitespace-only cue is itself a non-spoken stretch.
+            isInSilentGap = cues[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         } else {
-            let upcoming = cues.firstIndex { $0.startTime > currentTime }
+            let upcomingIndex = cues.firstIndex { $0.startTime > currentTime }
+            guard lastRegion != .gap(nextIndex: upcomingIndex) else { return }
+            lastRegion = .gap(nextIndex: upcomingIndex)
+
             previousCue = nil
             currentCue = nil
-            nextCue = upcoming.map { cues[$0] }
+            nextCue = upcomingIndex.map { cues[$0] }
+
+            // The silent span runs from the previous line's end (or the episode start) to
+            // the next line's start (or the end, once there are no more lines).
+            let gapStart = upcomingIndex.map { $0 > 0 ? cues[$0 - 1].endTime : 0 } ?? (cues.last?.endTime ?? 0)
+            let gapEnd = upcomingIndex.map { cues[$0].startTime } ?? .infinity
+            isInSilentGap = gapEnd - gapStart >= Self.silentGapThreshold
         }
     }
 
@@ -192,6 +217,34 @@ extension TranscriptProvider {
         provider.cues = mockCues
         provider.state = .loaded(cues: mockCues)
         provider.update(currentTime: 620)
+        return provider
+    }
+
+    /// Two lines with a long silent stretch between them (10 s to 20 s). Updated to 15 s,
+    /// so it sits in the gap: no current line, the music-note placeholder showing.
+    static func mockLoadedInSilentGap() -> TranscriptProvider {
+        let provider = TranscriptProvider()
+        let mockCues: [SRTCue] = [
+            SRTCue(index: 1, startTime: 0, endTime: 10, text: "Primeira fala, antes da pausa."),
+            SRTCue(index: 2, startTime: 20, endTime: 24, text: "Voltamos depois da música."),
+        ]
+        provider.cues = mockCues
+        provider.state = .loaded(cues: mockCues)
+        provider.update(currentTime: 15)
+        return provider
+    }
+
+    /// Loaded with a lead-in (0–10), a long gap (12–30), a short gap (33–34) and an outro
+    /// (after 36), but no `update` yet, so a test can drive time itself.
+    static func mockLoadedGapped() -> TranscriptProvider {
+        let provider = TranscriptProvider()
+        let mockCues: [SRTCue] = [
+            SRTCue(index: 1, startTime: 10, endTime: 12, text: "Antes da pausa."),
+            SRTCue(index: 2, startTime: 30, endTime: 33, text: "Depois da pausa."),
+            SRTCue(index: 3, startTime: 34, endTime: 36, text: "E seguimos."),
+        ]
+        provider.cues = mockCues
+        provider.state = .loaded(cues: mockCues)
         return provider
     }
 
