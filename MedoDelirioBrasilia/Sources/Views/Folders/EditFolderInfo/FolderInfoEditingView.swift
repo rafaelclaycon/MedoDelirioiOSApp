@@ -85,6 +85,7 @@ struct FolderInfoEditingView: View {
                         .buttonStyle(.glassProminent)
                         .tint(.accentColor)
                         .disabled(viewModel.saveCreateButtonIsDisabled)
+                        .accessibilityLabel(viewModel.isEditing ? "Salvar pasta" : "Criar pasta")
                     }
                 }
             }
