@@ -479,6 +479,10 @@ struct MainView: View {
                 dismissSheet: {
                     folderForEditing = nil
                     updateFolderList = true
+                    // The sidebar folder list only reloads on `.onAppear`, which
+                    // doesn't fire again while the app stays open, so refresh it
+                    // here too or a newly created folder won't show until relaunch.
+                    Task { await sidebarFoldersViewModel.onFoldersChanged() }
                 }
             )
         }
