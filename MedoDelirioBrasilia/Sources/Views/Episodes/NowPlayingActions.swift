@@ -19,6 +19,9 @@ enum NowPlayingActions {
             Button(action: onAdd) {
                 Image(systemName: "bookmark")
             }
+            // Without this, VoiceOver reads the SF Symbol's pt-BR name "Favorito",
+            // colliding with the Favorite (star) button beside it in the bottom bar.
+            .accessibilityLabel("Adicionar marcador")
         }
     }
 
@@ -50,6 +53,7 @@ enum NowPlayingActions {
                 Image(systemName: isFavorite ? "star.fill" : "star")
                     .foregroundStyle(isFavorite ? .yellow : .primary)
             }
+            .accessibilityLabel(isFavorite ? "Desfavoritar episódio" : "Favoritar episódio")
         }
     }
 
