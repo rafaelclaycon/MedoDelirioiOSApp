@@ -20,7 +20,7 @@ struct NoFavoritesView: View {
                 .bold()
                 .multilineTextAlignment(.center)
             
-            Text("Para adicionar uma vírgula às Favoritas, segura-o e escolha **Favoritar**.")
+            Text("Para adicionar uma vírgula às Favoritas, segure-a e escolha **Favoritar**.")
                 .foregroundColor(.gray)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
