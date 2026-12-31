@@ -47,6 +47,9 @@ struct MedoDelirioBrasiliaApp: App {
             .environment(transcriptDownloadService)
             .environment(chapterDownloadService)
             .environment(deepLinkHandler)
+            .overlay {
+                LaunchSplashView(splash: .shared)
+            }
         }
     }
 
@@ -54,6 +57,8 @@ struct MedoDelirioBrasiliaApp: App {
     /// Called by both `onOpenURL` (custom scheme + universal links when app is running)
     /// and `onContinueUserActivity` (universal links on cold launch).
     private func handleURL(_ url: URL) {
+        LaunchSplash.shared.finish()
+
         if url.scheme == "medodelirio" {
             if url.host == "playrandomsound" {
                 tabSelection = .sounds
@@ -385,6 +390,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        LaunchSplash.shared.finish()
+
         let userInfo = response.notification.request.content.userInfo
 
         if let typeString = userInfo["type"] as? String,
