@@ -205,7 +205,7 @@ extension EpisodeStatsView {
 
             let totalHours = EpisodeListenStats.totalHoursListened(from: logs)
             if totalHours < 10 {
-                formattedHours = String(format: "%.1f", totalHours)
+                formattedHours = totalHours.formatted(.number.precision(.fractionLength(1)))
             } else {
                 formattedHours = "\(Int(totalHours))"
             }
