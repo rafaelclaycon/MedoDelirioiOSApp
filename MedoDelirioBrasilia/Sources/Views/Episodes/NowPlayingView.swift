@@ -266,6 +266,7 @@ struct NowPlayingView: View {
             }
             if transcriptDownloadService.transcriptsDownloaded, case .idle = transcriptProvider.state {
                 transcriptProvider.load(episodeId: player.currentEpisode?.id, pubDate: player.currentEpisode?.pubDate)
+                transcriptProvider.update(currentTime: player.currentTime)
             }
             if chaptersEnabled, case .idle = chapterProvider.state {
                 chapterProvider.load(episodeId: player.currentEpisode?.id)
@@ -279,6 +280,7 @@ struct NowPlayingView: View {
             transcriptSearchText = ""
             if transcriptDownloadService.transcriptsDownloaded {
                 transcriptProvider.load(episodeId: player.currentEpisode?.id, pubDate: player.currentEpisode?.pubDate)
+                transcriptProvider.update(currentTime: player.currentTime)
             }
             if chaptersEnabled {
                 chapterProvider.load(episodeId: player.currentEpisode?.id)
@@ -288,6 +290,7 @@ struct NowPlayingView: View {
         .onChange(of: transcriptDownloadService.transcriptsDownloaded) {
             if transcriptDownloadService.transcriptsDownloaded {
                 transcriptProvider.load(episodeId: player.currentEpisode?.id, pubDate: player.currentEpisode?.pubDate)
+                transcriptProvider.update(currentTime: player.currentTime)
             }
         }
         // A sync landing while this screen is open would otherwise go unnoticed
