@@ -68,4 +68,9 @@ enum GameScoring {
         let number = formattedNumber(points)
         return points == 1 ? "\(number) ponto" : "\(number) pontos"
     }
+
+    /// "1 acerto" / "8 acertos".
+    static func formattedHits(_ hits: Int) -> String {
+        hits == 1 ? "\(hits) acerto" : "\(hits) acertos"
+    }
 }

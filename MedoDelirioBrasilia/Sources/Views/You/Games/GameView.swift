@@ -369,7 +369,7 @@ extension GameView {
 
         private var scoreAccessibilityLabel: String {
             switch session.kind.scoring {
-            case .hits: "\(session.hits) acertos"
+            case .hits: GameScoring.formattedHits(session.hits)
             case .points: GameScoring.formattedPoints(session.points)
             }
         }
