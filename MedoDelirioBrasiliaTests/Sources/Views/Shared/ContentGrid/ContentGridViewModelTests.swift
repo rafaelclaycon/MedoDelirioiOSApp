@@ -209,6 +209,21 @@ struct ContentGridViewModelTests {
     }
 
     @MainActor
+    @Test func onEnterMultiSelectMode_clearsAStaleSelectionKeeper() {
+        let h = Harness()
+        let sut = makeSUT(h, initialMode: .regular)
+        // Selection can be exited from outside this view model (e.g. ending
+        // multi-select on a tab change), which bypasses stopSelecting and would
+        // otherwise leave these items behind. Entering again must start clean.
+        sut.selectionKeeper = ["a", "b"]
+
+        sut.onEnterMultiSelectModeSelected(loadedContent: [], isFavoritesOnlyView: false)
+
+        #expect(sut.selectionKeeper.isEmpty)
+        #expect(h.listMode == .selection)
+    }
+
+    @MainActor
     @Test func onExitMultiSelectMode_clearsSelectionAndFloatingOptions() {
         let h = Harness()
         let sut = makeSUT(h, initialMode: .regular)
