@@ -22,10 +22,15 @@ enum Icon: String, CaseIterable, Identifiable {
 
     var id: String { self.rawValue }
 
+    /// The icons offered in Settings. The birthday one was only for the app's anniversary.
+    static let selectable: [Icon] = allCases.filter { $0 != .birthday }
+
     var imageNameForInsideTheApp: String {
         switch self {
         case .primary:
-            return "IconePadrao"
+            // Default.icon exported from Icon Composer (Default and Dark), to match the Home
+            // Screen. Export both again when that icon changes. The flat "IconePadrao" is for the share cards.
+            return "IconePadraoLiquidGlass"
         case .odioNojo:
             return "IconeOdioNojo"
         case .bomDiaBoaTarde:
@@ -53,6 +58,29 @@ enum Icon: String, CaseIterable, Identifiable {
             return "Orgulho LGBTQIAPN+"
         case .birthday:
             return "Aniversário de 4 Anos"
+        }
+    }
+
+    /// The name for tight spots, where the full one would take too many lines.
+    var shortName: String {
+        self == .bomDiaBoaTarde ? "Bom dia, boa tarde..." : marketingName
+    }
+
+    /// A line about the icon, shown under its name in Settings.
+    var tagline: String {
+        switch self {
+        case .primary:
+            return "O nosso clássico."
+        case .odioNojo:
+            return "“Temos ódio à ditadura. Ódio e nojo.”\nUlysses Guimarães, 1988"
+        case .bomDiaBoaTarde:
+            return "Combina com qualquer hora do dia."
+        case .medoDelicia:
+            return "Sai o delírio, entra a delícia."
+        case .lgbt:
+            return "Orgulho o ano inteiro, não só em junho."
+        case .birthday:
+            return "Quatro anos de app."
         }
     }
 }

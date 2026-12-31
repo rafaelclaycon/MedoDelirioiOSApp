@@ -7,51 +7,59 @@
 
 import SwiftUI
 
+/// One of the choices in the icon grid: the icon with its name below, ringed when in use.
 struct AppIconView: View {
 
     let icon: Icon
+    let isSelected: Bool
 
-    @Binding var selectedItem: String
-    @Environment(\.colorScheme) var colorScheme
-
-    var isSelected: Bool {
-        selectedItem == icon.id
-    }
-
-    private let circleSize: CGFloat = 24.0
+    private let iconSize: CGFloat = 80
+    private let ringGap: CGFloat = 5
 
     var body: some View {
-        HStack(spacing: .spacing(.xLarge)) {
-            IconImage(icon: icon)
-
-            Text(icon.marketingName)
-
-            Spacer()
-            
-            if isSelected {
-                ZStack {
-                    Circle()
-                        .fill(Color.green)
-                        .frame(width: circleSize, height: circleSize)
-                    
-                    Image(systemName: "checkmark")
-                        .foregroundColor(colorScheme == .dark ? .black : .white)
-                        .font(.callout)
-                        .frame(width: circleSize, height: circleSize)
+        VStack(spacing: .spacing(.small)) {
+            IconImage(icon: icon, size: iconSize)
+                .padding(ringGap)
+                .overlay {
+                    RoundedRectangle(
+                        cornerRadius: IconImage.cornerRadius(for: iconSize) + ringGap,
+                        style: .continuous
+                    )
+                    .strokeBorder(Color.green, lineWidth: 3)
+                    .scaleEffect(isSelected ? 1 : 0.9)
+                    .opacity(isSelected ? 1 : 0)
                 }
-            }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 26, weight: .semibold))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .green)
+                        .background(Color(.systemGroupedBackground), in: Circle().inset(by: -2))
+                        .offset(x: 6, y: 6)
+                        .scaleEffect(isSelected ? 1 : 0.4)
+                        .opacity(isSelected ? 1 : 0)
+                        .accessibilityHidden(true)
+                }
+
+            Text(icon.shortName)
+                .font(.footnote)
+                .fontWeight(isSelected ? .semibold : .regular)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(icon.marketingName)
     }
 }
 
 // MARK: - Previews
 
 #Preview {
-    AppIconView(icon: Icon.primary, selectedItem: .constant(Icon.primary.id))
-        .padding()
-}
-
-#Preview {
-    AppIconView(icon: Icon.medoDelicia, selectedItem: .constant(Icon.primary.id))
-        .padding()
+    HStack(alignment: .top) {
+        AppIconView(icon: .primary, isSelected: true)
+        AppIconView(icon: .medoDelicia, isSelected: false)
+    }
+    .padding()
 }
