@@ -432,6 +432,10 @@ extension ContentGridViewModel {
         }
 
         if currentListMode.wrappedValue == .regular {
+            // Start from a clean slate: selection mode can be exited from
+            // elsewhere (e.g. a tab change) without this view model's
+            // stopSelecting running, which would otherwise leave stale items here.
+            selectionKeeper.removeAll()
             currentListMode.wrappedValue = .selection
             floatingOptions.wrappedValue = FloatingContentOptions(
                 areButtonsEnabled: false,

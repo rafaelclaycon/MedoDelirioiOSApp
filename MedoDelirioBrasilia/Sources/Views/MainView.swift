@@ -327,9 +327,11 @@ struct MainView: View {
             if newTab == .episodes {
                 episodesBadgeStore.markAsVisited()
             }
+            exitContentSelectionMode()
         }
         .onChange(of: sidebarSelection) { _, newSelection in
             Breadcrumbs.leave("Sidebar: \(newSelection)")
+            exitContentSelectionMode()
         }
         .onChange(of: episodePlayer.pendingRemoteBookmark) { _, isPending in
             guard isPending else { return }
@@ -953,6 +955,17 @@ struct MainView: View {
         if let soundsMode, !usesSidebarLayout {
             trendsHelper.contentModeToGoTo = soundsMode
         }
+    }
+
+    /// Ends content multi-select when the active tab changes. The list mode and
+    /// floating options are shared across every content screen, so without this
+    /// a selection started on one tab leaks to the next, where Cancel can't fully
+    /// clear it (a stuck bottom bar, or a stuck Cancelar/title). Each screen's view
+    /// model clears its own selectionKeeper the next time it enters selection.
+    private func exitContentSelectionMode() {
+        guard currentContentListMode != .regular || floatingOptions != nil else { return }
+        currentContentListMode = .regular
+        floatingOptions = nil
     }
 
     /// Trends sends you to a sound or a reaction by setting a `PadScreen`; this turns
