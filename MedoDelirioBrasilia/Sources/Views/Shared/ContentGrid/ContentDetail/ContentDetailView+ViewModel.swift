@@ -20,6 +20,19 @@ extension ContentDetailView {
         private let reactionId: String?
         private let dismissAction: () -> Void
         private let apiClient: APIClientProtocol
+        private let database: LocalDatabaseProtocol
+
+        /// Whether the author's name opens the one author. Not on that author's own page.
+        var canOpenAuthor: Bool {
+            content.type == .sound && content.authors.count <= 1 && content.authorId != authorId
+        }
+
+        /// Who to offer when there are several authors, minus the one whose page this is on.
+        /// Empty when there's only one.
+        var authorsToChooseFrom: [ContentAuthor] {
+            guard content.authors.count > 1 else { return [] }
+            return content.authors.filter { $0.id != authorId }
+        }
 
         var isPlaying: Bool = false
         var soundStatistics: ContentStatisticsState<ContentShareCountStats> = .loading
@@ -41,7 +54,8 @@ extension ContentDetailView {
             openReactionAction: @escaping (Reaction) -> Void,
             reactionId: String?,
             dismissAction: @escaping () -> Void,
-            apiClient: APIClientProtocol = APIClient.shared
+            apiClient: APIClientProtocol = APIClient.shared,
+            database: LocalDatabaseProtocol = LocalDatabase.shared
         ) {
             self.content = content
             self.openAuthorDetailsAction = openAuthorDetailsAction
@@ -50,6 +64,7 @@ extension ContentDetailView {
             self.reactionId = reactionId
             self.dismissAction = dismissAction
             self.apiClient = apiClient
+            self.database = database
         }
     }
 }
@@ -68,9 +83,13 @@ extension ContentDetailView.ViewModel {
     }
 
     func onAuthorSelected() {
+        onAuthorSelected(withId: content.authorId)
+    }
+
+    func onAuthorSelected(withId id: String) {
         guard
-            !content.authorId.isEmpty,
-            let author = try? LocalDatabase.shared.author(withId: content.authorId)
+            !id.isEmpty,
+            let author = try? database.author(withId: id)
         else { return }
         openAuthorDetailsAction(author)
     }

@@ -22,8 +22,16 @@ struct ModernContent {
         let color: Color
         let isSong: Bool
         let isPlaying: Bool
+        var hasSeveralAuthors: Bool = false
 
         @Environment(\.colorScheme) private var colorScheme
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+        /// A second line keeps the other authors from being cut off. With larger text, two lines
+        /// of title and two of names don't fit in a button.
+        private var subtitleLineLimit: Int {
+            hasSeveralAuthors && dynamicTypeSize <= .xLarge ? 2 : 1
+        }
 
         private var lowerPartColor: Color {
             colorScheme == .dark ? color : color.mix(with: .black, by: isPlaying ? 0.7 : 0.5)
@@ -47,16 +55,18 @@ struct ModernContent {
 
                         Group {
                             Text(subtitle.uppercased())
+                                .lineLimit(subtitleLineLimit)
 
                             if let duration {
                                 Text(isPlaying ? duration.minuteSecondFormatted : duration.minuteSecondFormattedPretty)
+                                    .lineLimit(1)
+                                    .layoutPriority(1)
                             }
                         }
                         .fontDesign(.monospaced)
                         .foregroundStyle(lowerPartColor)
                         .font(.caption)
                         .bold()
-                        .lineLimit(1)
                     }
                 }
 
@@ -210,7 +220,8 @@ extension ModernContent {
                     subtitle: subtitle,
                     color: content.primaryColor,
                     isSong: content.type == .song,
-                    isPlaying: currentMode == .playing
+                    isPlaying: currentMode == .playing,
+                    hasSeveralAuthors: content.authors.count > 1
                 )
                 .onReceive(timer) { time in
                     guard currentMode == .playing else { return }
@@ -310,7 +321,8 @@ extension ModernContent {
                 duration: content.duration,
                 color: content.primaryColor,
                 isSong: content.type == .song,
-                isPlaying: false
+                isPlaying: false,
+                hasSeveralAuthors: content.authors.count > 1
             )
             .frame(width: 300)
             .padding(.vertical, .spacing(.xLarge))

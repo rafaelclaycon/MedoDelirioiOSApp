@@ -269,12 +269,29 @@ struct FourthAnniversaryView: View {
             Section {
                 ForEach(section.options(content)) { option in
                     if option.appliesTo.contains(content.type) {
-                        optionRow(
-                            option: option,
-                            isFavorite: favorites.contains(content.id),
-                            content: content,
-                            loadedContent: loadedContent
-                        )
+                        let isFavorite = favorites.contains(content.id)
+                        let submenu = option.submenu(content)
+                        if submenu.isEmpty {
+                            optionRow(
+                                option: option,
+                                isFavorite: isFavorite,
+                                content: content,
+                                loadedContent: loadedContent
+                            )
+                        } else {
+                            Menu {
+                                ForEach(submenu) { suboption in
+                                    optionRow(
+                                        option: suboption,
+                                        isFavorite: isFavorite,
+                                        content: content,
+                                        loadedContent: loadedContent
+                                    )
+                                }
+                            } label: {
+                                Label(option.title(isFavorite), systemImage: option.symbol(isFavorite))
+                            }
+                        }
                     }
                 }
             }
