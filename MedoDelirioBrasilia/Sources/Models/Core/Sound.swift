@@ -11,8 +11,14 @@ struct Sound: Hashable, Codable, Identifiable, MedoContentProtocol {
 
     let id: String
     let title: String
+    /// The primary author.
     let authorId: String
     var authorName: String?
+    /// Every author, primary first. Nil when it came from somewhere without the list: the
+    /// bundled data, an older server or a row not refreshed yet. Read `allAuthorIds` instead.
+    var authorIds: [String]?
+    /// The authors after the primary one that exist on this device. Filled in by `LocalDatabase`.
+    var coAuthors: [ContentAuthor] = []
     let description: String
     let filename: String
     var dateAdded: Date?
@@ -20,11 +26,19 @@ struct Sound: Hashable, Codable, Identifiable, MedoContentProtocol {
     let isOffensive: Bool
     var isFromServer: Bool?
 
+    /// Leaves out `coAuthors`, which is neither sent by the server nor a column in the database.
+    private enum CodingKeys: String, CodingKey {
+        case id, title, authorId, authorName, authorIds, description, filename
+        case dateAdded, duration, isOffensive, isFromServer
+    }
+
     init(
         id: String = UUID().uuidString,
         title: String,
         authorId: String = UUID().uuidString,
         authorName: String? = nil,
+        authorIds: [String]? = nil,
+        coAuthors: [ContentAuthor] = [],
         description: String = "",
         filename: String = "",
         dateAdded: Date? = Date(),
@@ -36,6 +50,8 @@ struct Sound: Hashable, Codable, Identifiable, MedoContentProtocol {
         self.title = title
         self.authorId = authorId
         self.authorName = authorName
+        self.authorIds = authorIds
+        self.coAuthors = coAuthors
         self.description = description
         self.filename = filename
         self.dateAdded = dateAdded
@@ -44,8 +60,35 @@ struct Sound: Hashable, Codable, Identifiable, MedoContentProtocol {
         self.isFromServer = isFromServer
     }
 
+    /// The names of all authors, as in "A, B e C".
     var subtitle: String {
+        authors.map(\.name).joinedAsPortugueseList
+    }
+
+    /// The authors that exist on this device, primary first. Empty until the sound is read
+    /// from the database, which is where the names come from.
+    var authors: [ContentAuthor] {
+        guard let authorName else { return [] }
+        return [ContentAuthor(id: authorId, name: authorName)] + coAuthors
+    }
+
+    /// The primary author's name alone, so gaining a co-author doesn't change the color.
+    var colorSeed: String {
         authorName ?? ""
+    }
+
+    /// Ids of every author, primary first and without repeats, whether or not they exist on
+    /// this device.
+    var allAuthorIds: [String] {
+        Self.allAuthorIds(primary: authorId, list: authorIds)
+    }
+
+    /// The server always puts the primary author first, so a list that starts with someone
+    /// else is from before the primary author changed, and only `primary` can be trusted.
+    static func allAuthorIds(primary: String, list: [String]?) -> [String] {
+        guard let list, list.first == primary else { return [primary] }
+        var seen = Set<String>()
+        return list.filter { seen.insert($0).inserted }
     }
 
     var type: MediaType {

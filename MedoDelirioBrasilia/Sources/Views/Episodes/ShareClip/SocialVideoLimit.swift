@@ -83,11 +83,7 @@ struct SocialVideoLimit {
         return seconds == 0 ? "\(minutes)min" : "\(minutes)min\(String(format: "%02d", seconds))s"
     }
 
-    /// "A", "A e B", "A, B e C" — Portuguese list formatting, no Oxford comma.
     private static func list(_ limits: [SocialVideoLimit]) -> String {
-        let names = limits.map(\.name)
-        guard let last = names.last else { return "" }
-        guard names.count > 1 else { return last }
-        return names.dropLast().joined(separator: ", ") + " e " + last
+        limits.map(\.name).joinedAsPortugueseList
     }
 }

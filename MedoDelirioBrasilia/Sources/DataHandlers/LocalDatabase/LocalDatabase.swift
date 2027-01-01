@@ -22,7 +22,9 @@ internal protocol LocalDatabaseProtocol {
 
     // Sound
     func insert(sound newSound: Sound) throws
+    /// Keeps the stored `authorIds` when `updatedSound` has none.
     func update(sound updatedSound: Sound) throws
+    func update(authorIds: [String], onSoundId soundId: String) throws
     func delete(soundId: String) throws
     func setIsFromServer(to value: Bool, onSoundId soundId: String) throws
     func sounds(matchingDescription searchText: String) throws -> [Sound]
@@ -271,7 +273,8 @@ extension LocalDatabase {
             AddEpisodeFavoriteTombstoneTable(),
             AddFavoriteTombstoneTable(),
             AddGameResultTable(),
-            AddFeaturedRankFieldToAuthorTable()
+            AddFeaturedRankFieldToAuthorTable(),
+            AddAuthorIdsFieldToSoundTable()
         ]
     }
 

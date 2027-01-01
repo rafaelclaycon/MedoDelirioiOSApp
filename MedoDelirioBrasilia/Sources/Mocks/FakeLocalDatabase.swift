@@ -80,6 +80,10 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     var insertedUpdateEvents = [UpdateEvent]()
     var insertedSoundIds = [String]()
     var updatedSoundIds = [String]()
+    var updatedSounds = [Sound]()
+    /// What `update(authorIds:onSoundId:)` wrote, by sound id.
+    var authorIdsBySoundId = [String: [String]]()
+    var errorToThrowOnUpdateAuthorIds: Error?
     var deletedSoundIds = [String]()
     var soundIdsSetAsFromServer = [String]()
     var insertedAuthorIds = [String]()
@@ -159,6 +163,12 @@ class FakeLocalDatabase: LocalDatabaseProtocol {
     func update(sound updatedSound: Sound) throws {
         didCallUpdateSound = true
         updatedSoundIds.append(updatedSound.id)
+        updatedSounds.append(updatedSound)
+    }
+
+    func update(authorIds: [String], onSoundId soundId: String) throws {
+        if let errorToThrowOnUpdateAuthorIds { throw errorToThrowOnUpdateAuthorIds }
+        authorIdsBySoundId[soundId] = authorIds
     }
 
     func delete(soundId: String) throws {
