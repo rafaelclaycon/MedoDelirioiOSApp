@@ -205,6 +205,10 @@ extension AppPersistentMemory {
         userDefaults.bool(forKey: "hasDismissedFavoritesICloudSyncBanner")
     }
 
+    func hasDismissedFirstFolderOffer() -> Bool {
+        userDefaults.bool(forKey: "hasDismissedFirstFolderOffer")
+    }
+
     func hasSeenFoldersPromoBanner() -> Bool {
         guard let value = userDefaults.object(forKey: "hasSeenFoldersPromoBanner") else {
             return false
@@ -398,6 +402,10 @@ extension AppPersistentMemory {
 
     func setHasDismissedFavoritesICloudSyncBanner(to newValue: Bool) {
         userDefaults.set(newValue, forKey: "hasDismissedFavoritesICloudSyncBanner")
+    }
+
+    func setHasDismissedFirstFolderOffer(to newValue: Bool) {
+        userDefaults.set(newValue, forKey: "hasDismissedFirstFolderOffer")
     }
 
     func setHasSeenFoldersPromoBanner(to newValue: Bool) {

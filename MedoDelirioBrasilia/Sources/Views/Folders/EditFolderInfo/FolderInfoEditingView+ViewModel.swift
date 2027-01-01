@@ -78,7 +78,7 @@ extension FolderInfoEditingView.ViewModel {
             showUnableToCreateFolderEmojiAlert(isEditing: isEditing)
             return false
         }
-        return folder.name.count <= 25
+        return folder.name.count <= Shared.Folders.maxNameLength
     }
 
     // MARK: - Alerts

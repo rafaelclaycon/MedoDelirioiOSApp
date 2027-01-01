@@ -63,6 +63,19 @@ struct ReactionRepositoryTests {
         #expect(try await sut.allReactions().isEmpty)
     }
 
+    // MARK: - reactionSoundIds
+
+    @Test("reactionSoundIds decodes the server's response and keeps its order")
+    func reactionSoundIds_decodes() async throws {
+        let (sut, api, _) = makeSUT()
+        api.getResponses["v4/reaction-sound-ids"] = Data(#"[{"reactionId":"B","title":"deboche","soundIds":["1","2"]},{"reactionId":"A","title":"choque","soundIds":["3"]}]"#.utf8)
+
+        #expect(try await sut.reactionSoundIds() == [
+            ReactionSoundIds(reactionId: "B", title: "deboche", soundIds: ["1", "2"]),
+            ReactionSoundIds(reactionId: "A", title: "choque", soundIds: ["3"])
+        ])
+    }
+
     // MARK: - reaction(id)
 
     @Test("reaction(_:) decodes a single reaction as regular")

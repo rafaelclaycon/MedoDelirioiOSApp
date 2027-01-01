@@ -18,6 +18,8 @@ final class FakeUserFolderRepository: UserFolderRepositoryProtocol {
     var didCallAddHashToExistingFolder: Bool = false
 
     var contents: [String] = []
+    var addedFolders: [UserFolder] = []
+    var deletedFolderIds: [String] = []
 
     /// Folders that `allFolders()` returns.
     var foldersToReturn: [UserFolder] = []
@@ -25,6 +27,7 @@ final class FakeUserFolderRepository: UserFolderRepositoryProtocol {
     /// Set to make the matching write throw, so error paths can be exercised.
     var deleteUserContentError: Error?
     var updateError: Error?
+    var insertError: Error?
     var allFoldersError: Error?
 
     func allFolders() throws -> [UserFolder] {
@@ -43,10 +46,12 @@ final class FakeUserFolderRepository: UserFolderRepositoryProtocol {
 
     func add(_ userFolder: UserFolder) throws {
         didCallAdd = true
+        addedFolders.append(userFolder)
     }
 
     func insert(contentId: String, intoUserFolder userFolderId: String) throws {
         didCallInsert = true
+        if let insertError { throw insertError }
         contents.append(contentId)
     }
 
@@ -70,6 +75,6 @@ final class FakeUserFolderRepository: UserFolderRepositoryProtocol {
     }
 
     func delete(_ folderId: String) throws {
-        //
+        deletedFolderIds.append(folderId)
     }
 }

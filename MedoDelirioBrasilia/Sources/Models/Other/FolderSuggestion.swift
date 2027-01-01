@@ -24,6 +24,10 @@ struct FolderSuggestion: Identifiable, Hashable {
 
 extension FolderSuggestion {
 
+    /// The ones in the offer of a first folder, which only has room for a few.
+    static let firstFolderOffer: [FolderSuggestion] = ["Grupo da Família", "Uso Diário", "Para Xingar"]
+        .compactMap { name in all.first { $0.name == name } }
+
     static let all: [FolderSuggestion] = [
         FolderSuggestion(symbol: "🤡", name: "Uso Diário", backgroundColor: "pastelPurple"),
         FolderSuggestion(symbol: "😡", name: "Para Xingar", backgroundColor: "pastelOrange"),

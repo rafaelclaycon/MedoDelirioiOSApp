@@ -188,14 +188,14 @@ extension FolderInfoEditingView {
                 TextField("2. Nome da pasta", text: $name)
                     .textFieldStyle(.roundedBorder)
                     .onReceive(Just(name)) { _ in
-                        limitFolderNameText(25)
+                        limitFolderNameText(Shared.Folders.maxNameLength)
                     }
 
 
                 HStack {
                     Spacer()
 
-                    Text("\(name.count)/25")
+                    Text("\(name.count)/\(Shared.Folders.maxNameLength)")
                         .font(.footnote)
                         .foregroundColor(.gray)
                 }

@@ -14,8 +14,12 @@ import SwiftUI
 /// Shows only while sync is on, until dismissed.
 struct FavoritesICloudSyncBanner: View {
 
-    @State private var isShown = UserSettings().getEnableICloudSync()
-        && !AppPersistentMemory.shared.hasDismissedFavoritesICloudSyncBanner()
+    static var shouldShow: Bool {
+        UserSettings().getEnableICloudSync()
+            && !AppPersistentMemory.shared.hasDismissedFavoritesICloudSyncBanner()
+    }
+
+    @State private var isShown = Self.shouldShow
 
     @Environment(\.colorScheme) private var colorScheme
 

@@ -582,7 +582,9 @@ struct MainView: View {
                         ),
                         currentContentListMode: $currentContentListMode,
                         openSettingsAction: {},
-                        contentRepository: contentRepository
+                        contentRepository: contentRepository,
+                        userFolderRepository: userFolderRepository,
+                        onFolderCreated: { updateFolderList = true }
                     )
                     .environment(trendsHelper)
                     .environment(settingsHelper)

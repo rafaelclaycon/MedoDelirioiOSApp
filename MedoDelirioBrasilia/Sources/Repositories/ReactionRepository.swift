@@ -12,6 +12,8 @@ protocol ReactionRepositoryProtocol {
     func allReactions() async throws -> [Reaction]
     func reaction(_ reactionId: String) async throws -> Reaction
     func reactionContent(reactionId: String) async throws -> [ReactionContent]
+    /// Every reaction that has sounds, with their ids, in the order reactions are shown.
+    func reactionSoundIds() async throws -> [ReactionSoundIds]
     func pinnedReactions(_ serverReactions: [Reaction]) async throws -> [Reaction]
 
     // Manage
@@ -54,6 +56,11 @@ final class ReactionRepository: ReactionRepositoryProtocol {
         let url = URL(string: apiClient.serverPath + "v4/reaction-sounds/\(reactionId)")!
         let reactionSounds: [ReactionContent] = try await apiClient.get(from: url)
         return reactionSounds.sorted(by: { $0.position < $1.position })
+    }
+
+    func reactionSoundIds() async throws -> [ReactionSoundIds] {
+        let url = URL(string: apiClient.serverPath + "v4/reaction-sound-ids")!
+        return try await apiClient.get(from: url)
     }
 
     func pinnedReactions(_ serverReactions: [Reaction]) async throws -> [Reaction] {

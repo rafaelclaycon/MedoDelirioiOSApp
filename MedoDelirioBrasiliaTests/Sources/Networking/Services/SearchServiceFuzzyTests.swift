@@ -220,6 +220,10 @@ private final class ReactionsWithDataFake: ReactionRepositoryProtocol {
         []
     }
 
+    func reactionSoundIds() async throws -> [ReactionSoundIds] {
+        []
+    }
+
     func pinnedReactions(_ serverReactions: [Reaction]) async throws -> [Reaction] {
         []
     }

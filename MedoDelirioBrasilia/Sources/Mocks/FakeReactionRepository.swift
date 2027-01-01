@@ -17,6 +17,10 @@ final class FakeReactionRepository: ReactionRepositoryProtocol {
     var didCallRemovePin = false
 
     var reactions: [Reaction] = []
+    /// What `reactionSoundIds()` answers with, after `reactionSoundIdsDelay`.
+    var soundIdsToReturn: [ReactionSoundIds] = []
+    var reactionSoundIdsDelay: Duration = .zero
+    var reactionSoundIdsCallCount = 0
     /// What `pinnedReactions(_:)` answers with.
     var pinnedToReturn: [Reaction] = []
     /// Runs when all reactions are asked for, before answering.
@@ -24,6 +28,7 @@ final class FakeReactionRepository: ReactionRepositoryProtocol {
 
     // Error hooks: when set, the matching method throws instead of succeeding.
     var allReactionsError: Error?
+    var reactionSoundIdsError: Error?
     var savePinError: Error?
     var removePinError: Error?
 
@@ -46,6 +51,13 @@ final class FakeReactionRepository: ReactionRepositoryProtocol {
     func reactionContent(reactionId: String) async throws -> [ReactionContent] {
         didCallReactionSounds = true
         return []
+    }
+
+    func reactionSoundIds() async throws -> [ReactionSoundIds] {
+        reactionSoundIdsCallCount += 1
+        try await Task.sleep(for: reactionSoundIdsDelay)
+        if let reactionSoundIdsError { throw reactionSoundIdsError }
+        return soundIdsToReturn
     }
 
     func pinnedReactions(_ serverReactions: [Reaction]) async throws -> [Reaction] {

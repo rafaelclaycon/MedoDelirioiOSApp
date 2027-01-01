@@ -51,6 +51,12 @@ extension MainContentView {
                 // Not over the empty state: there's nothing to sync yet.
                 if viewModel.currentViewMode == .favorites && !loadedContent.isEmpty {
                     FavoritesICloudSyncBanner()
+
+                    FirstFolderOfferView(
+                        favorites: loadedContent,
+                        folderRepository: userFolderRepository,
+                        onFolderCreated: showNewFolder
+                    )
                 }
             }
 
@@ -102,6 +108,12 @@ extension MainContentView {
                 .frame(height: .spacing(.large))
         }
         .padding(.horizontal, .spacing(.medium))
+    }
+
+    /// Goes to Pastas, so people see where the folder they just made lives.
+    private func showNewFolder(_ folder: UserFolder) {
+        viewModel.currentViewMode = .folders
+        viewModel.toast.wrappedValue = Toast(message: "Pasta “\(folder.name)” criada.", type: .success)
     }
 
     @ViewBuilder

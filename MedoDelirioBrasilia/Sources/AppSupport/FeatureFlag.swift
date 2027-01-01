@@ -12,6 +12,7 @@ enum FeatureFlag: String, CaseIterable {
     case snowLeopard = "featureFlag_snowLeopard"
     case retrospective = "featureFlag_retrospective"
     case alwaysShowEpisodeInvitation = "featureFlag_alwaysShowEpisodeInvitation"
+    case alwaysShowFirstFolderOffer = "featureFlag_alwaysShowFirstFolderOffer"
     case followTheMoney = "featureFlag_followTheMoney"
     case episodeCollections = "featureFlag_episodeCollections"
 
@@ -23,6 +24,8 @@ enum FeatureFlag: String, CaseIterable {
             return "Retrospectiva 2026"
         case .alwaysShowEpisodeInvitation:
             return "Convite para Episódios sempre visível"
+        case .alwaysShowFirstFolderOffer:
+            return "Oferta da primeira Pasta sempre visível"
         case .followTheMoney:
             return "Siga o Dinheiro"
         case .episodeCollections:
@@ -38,6 +41,8 @@ enum FeatureFlag: String, CaseIterable {
             return "Mostra o banner da Retrospectiva no topo de Vírgulas mesmo com o servidor desligado, sem dados no ano ou depois de fechado."
         case .alwaysShowEpisodeInvitation:
             return "Mostra o convite para ouvir um episódio em Vírgulas, Suas Tendências e Seu Mês mesmo para quem já ouviu ou fechou o card."
+        case .alwaysShowFirstFolderOffer:
+            return "Mostra em Favoritas a oferta de montar uma Pasta mesmo para quem já tem Pastas, tem poucas favoritas ou fechou o card."
         case .followTheMoney:
             return "Mostra o banner da campanha Siga o Dinheiro em Vírgulas. Desligada, o banner não aparece para ninguém."
         case .episodeCollections:

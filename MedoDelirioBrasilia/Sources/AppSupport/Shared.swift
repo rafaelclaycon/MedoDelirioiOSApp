@@ -216,6 +216,7 @@ struct Shared {
     struct Folders {
         
         static let defaultFolderColor = "pastelPurple"
+        static let maxNameLength = 25
     }
     
     struct ScreenNames {

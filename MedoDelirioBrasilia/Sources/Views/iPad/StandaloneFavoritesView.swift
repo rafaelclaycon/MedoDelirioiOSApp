@@ -14,6 +14,8 @@ struct StandaloneFavoritesView: View {
     
     private var currentContentListMode: Binding<ContentGridMode>
     private let openSettingsAction: () -> Void
+    private let onFolderCreated: () -> Void
+    private let userFolderRepository: UserFolderRepositoryProtocol
 
     @State private var soundSearchTextIsEmpty: Bool? = true
 
@@ -28,14 +30,18 @@ struct StandaloneFavoritesView: View {
         viewModel: StandaloneFavoritesViewModel,
         currentContentListMode: Binding<ContentGridMode>,
         openSettingsAction: @escaping () -> Void,
-        contentRepository: ContentRepositoryProtocol
+        contentRepository: ContentRepositoryProtocol,
+        userFolderRepository: UserFolderRepositoryProtocol,
+        onFolderCreated: @escaping () -> Void
     ) {
         self.viewModel = viewModel
         self.currentContentListMode = currentContentListMode
         self.openSettingsAction = openSettingsAction
+        self.onFolderCreated = onFolderCreated
+        self.userFolderRepository = userFolderRepository
         self.contentGridViewModel = ContentGridViewModel(
             contentRepository: contentRepository,
-            userFolderRepository: UserFolderRepository(database: LocalDatabase.shared),
+            userFolderRepository: userFolderRepository,
             contentFileManager: ContentFileManager(),
             screen: .standaloneFavoritesView,
             menuOptions: [.sharingOptions(), .organizingOptions(), .detailsOptions()],
@@ -56,6 +62,18 @@ struct StandaloneFavoritesView: View {
                     // Not over the empty state: there's nothing to sync yet.
                     if !loadedContent.isEmpty {
                         FavoritesICloudSyncBanner()
+
+                        FirstFolderOfferView(
+                            favorites: loadedContent,
+                            folderRepository: userFolderRepository,
+                            onFolderCreated: { folder in
+                                onFolderCreated()
+                                viewModel.toast.wrappedValue = Toast(
+                                    message: "Pasta “\(folder.name)” criada.",
+                                    type: .success
+                                )
+                            }
+                        )
                     }
 
                     ContentGrid(
