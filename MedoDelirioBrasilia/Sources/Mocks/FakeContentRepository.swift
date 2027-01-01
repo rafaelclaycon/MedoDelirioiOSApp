@@ -128,9 +128,11 @@ final class FakeContentRepository: ContentRepositoryProtocol {
 
     /// Returned by `author(withId:)`; defaults to nil so lookups miss unless a test sets it.
     var authorToReturn: Author?
+    private(set) var lastAuthorId: String?
 
     func author(withId authorId: String) throws -> Author? {
-        authorToReturn
+        lastAuthorId = authorId
+        return authorToReturn
     }
 
     func clearCache() {

@@ -85,7 +85,7 @@ struct DailySoundWidgetView: View {
                 Text("— \(sound.authorName)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .widgetURL(URL(string: "medodelirio://sound/\(sound.id)"))

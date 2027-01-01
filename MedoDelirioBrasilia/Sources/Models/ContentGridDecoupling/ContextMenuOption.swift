@@ -20,6 +20,8 @@ struct ContextMenuOption: Identifiable {
     let symbol: (Bool) -> String
     let title: (Bool) -> String
     let appliesTo: [MediaType]
+    /// Options to pick from instead of running `action`, for content that has any.
+    var submenu: (AnyEquatableMedoContent) -> [ContextMenuOption] = { _ in [] }
     let action: @MainActor (ContentGridDisplaying, ContextMenuPassthroughData) -> Void
 }
 
@@ -79,10 +81,24 @@ extension ContextMenuOption {
         ContextMenuOption(
             symbol: { _ in "person" },
             title: { _ in "Ver Autor" },
-            appliesTo: [.sound]
+            appliesTo: [.sound],
+            submenu: { content in
+                content.authors.count > 1 ? content.authors.map { .view($0) } : []
+            }
         ) { delegate, data in
             guard !data.selectedContent.authorId.isEmpty else { return }
             delegate.showAuthor(withId: data.selectedContent.authorId)
+        }
+    }
+
+    /// One of several authors, in the submenu of `viewAuthor`.
+    private static func view(_ author: ContentAuthor) -> ContextMenuOption {
+        ContextMenuOption(
+            symbol: { _ in "person" },
+            title: { _ in author.name },
+            appliesTo: [.sound]
+        ) { delegate, _ in
+            delegate.showAuthor(withId: author.id)
         }
     }
 

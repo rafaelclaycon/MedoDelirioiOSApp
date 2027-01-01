@@ -139,6 +139,30 @@ struct GameRoundFactoryTests {
     }
 
     @Test
+    func voiceRounds_shouldSkipSoundsWithMoreThanOneAuthor() {
+        var generator = SeededGenerator(state: 7)
+        let pool = authors(6)
+        let shared = pool.map {
+            Sound(id: "\($0.id)-shared", title: "Junto", authorId: $0.id, authorIds: [$0.id, "someone-else"], duration: 3)
+        }
+        let listedAlone = pool.map {
+            Sound(id: "\($0.id)-alone", title: "Sozinho", authorId: $0.id, authorIds: [$0.id], duration: 3)
+        }
+
+        let rounds = GameRoundFactory.voiceRounds(sounds: shared + listedAlone, authors: pool, using: &generator)
+
+        #expect(rounds.count == pool.count)
+        for round in rounds {
+            guard case .sound(let sound) = round.prompt else {
+                Issue.record("Expected a sound")
+                continue
+            }
+            #expect(sound.allAuthorIds == [round.answer.id])
+        }
+        #expect(GameRoundFactory.voiceRounds(sounds: shared, authors: pool, using: &generator).isEmpty)
+    }
+
+    @Test
     func voiceRounds_withFewerThanFourVoices_shouldBeEmpty() {
         var generator = SeededGenerator(state: 9)
         let pool = authors(3, withPhotos: false)

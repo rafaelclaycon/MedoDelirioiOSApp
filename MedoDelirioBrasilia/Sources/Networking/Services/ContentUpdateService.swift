@@ -158,7 +158,7 @@ extension ContentUpdateService {
         do {
             let didHaveAnyLocalUpdates = try await retryLocal()
 
-            let didHaveAnyRemoteUpdates: Bool
+            var didHaveAnyRemoteUpdates: Bool
             var didFinishSnapshot = true
             switch try await syncFromSnapshotIfNeeded() {
             case .notNeeded:
@@ -171,6 +171,11 @@ extension ContentUpdateService {
                 // 2023. The next run applies the snapshot again, skipping what's done.
                 didHaveAnyRemoteUpdates = didChangeContent
                 didFinishSnapshot = false
+            }
+
+            // After the events, so the lists are never older than the sounds they go to.
+            if didFinishSnapshot, await refreshSoundAuthorsIfNeeded() {
+                didHaveAnyRemoteUpdates = true
             }
 
             lastRunWasInterrupted = isCancellationRequested
@@ -516,6 +521,63 @@ extension ContentUpdateService {
     }
 }
 
+// MARK: - One-Time Refresh of Sound Authors
+
+extension ContentUpdateService {
+
+    /// How long to wait before downloading the snapshot again after a try that didn't work.
+    static let soundAuthorsRetryInterval: TimeInterval = 24 * 60 * 60
+
+    /// Gives the sounds already on the device their `authorIds`. Older versions of the app
+    /// settled the events that brought co-authors without saving them, and settled events
+    /// don't come back. Changes nothing else, and never fails the sync it runs in.
+    ///
+    /// Returns `true` if it gave any sound a co-author.
+    private func refreshSoundAuthorsIfNeeded() async -> Bool {
+        guard !isCancellationRequested, !appMemory.hasRefreshedSoundAuthors() else {
+            return false
+        }
+        if let lastAttempt = appMemory.lastSoundAuthorsRefreshAttempt() {
+            // A date in the future means the clock was wrong back then, so it doesn't count.
+            let elapsed = Date.now.timeIntervalSince(lastAttempt)
+            guard elapsed < 0 || elapsed >= Self.soundAuthorsRetryInterval else {
+                return false
+            }
+        }
+
+        // Saved before the request, so being killed halfway also waits for the next try.
+        appMemory.lastSoundAuthorsRefreshAttempt(.now)
+        do {
+            let snapshot = try await apiClient.contentSnapshot()
+            let localIds = try localDatabase.localContentIds().sounds
+            var didAddCoAuthors = false
+            try localDatabase.performInTransaction {
+                for sound in snapshot.sounds where localIds.contains(sound.id) {
+                    guard let authorIds = sound.authorIds else { continue }
+                    try localDatabase.update(authorIds: authorIds, onSoundId: sound.id)
+                    didAddCoAuthors = didAddCoAuthors || authorIds.count > 1
+                }
+            }
+            noteSoundAuthors(in: snapshot)
+            consoleLog.notice("Sound authors refresh: done \(self.appMemory.hasRefreshedSoundAuthors()), co-authors found \(didAddCoAuthors)")
+            return didAddCoAuthors
+        } catch {
+            consoleLog.error("Sound authors refresh failed, tries again in a day: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    /// Ends the one-time refresh once a snapshot that has the lists was saved. One without
+    /// them came from an older server, so it only counts as a try.
+    private func noteSoundAuthors(in snapshot: ContentSnapshot) {
+        if !snapshot.sounds.isEmpty, snapshot.sounds.allSatisfy({ $0.authorIds != nil }) {
+            appMemory.hasRefreshedSoundAuthors(true)
+        } else {
+            appMemory.lastSoundAuthorsRefreshAttempt(.now)
+        }
+    }
+}
+
 // MARK: - First Sync From a Snapshot
 
 extension ContentUpdateService {
@@ -576,6 +638,7 @@ extension ContentUpdateService {
             snapshot = try await apiClient.contentSnapshot()
         } catch APIClientError.resourceNotFound {
             consoleLog.notice("No snapshot on this server (404): replaying every event instead")
+            appMemory.lastSoundAuthorsRefreshAttempt(.now)
             return .notNeeded
         }
         consoleLog.notice("Snapshot: \(snapshot.sounds.count) sounds, \(snapshot.authors.count) authors, \(snapshot.songs.count) songs, \(snapshot.musicGenres.count) genres, cursor \(snapshot.cursor ?? "none", privacy: .public), in \(seconds(since: start), privacy: .public)")
@@ -617,6 +680,7 @@ extension ContentUpdateService {
         if let cursor = snapshot.cursor {
             appMemory.setContentSyncCursor(cursor)
         }
+        noteSoundAuthors(in: snapshot)
         logger.updateSuccess("Sincronização inicial concluída: \(succeeded) arquivos baixados, \(changes.deletedSoundIds.count + changes.deletedSongIds.count) removidos.")
         return .completed(didChangeContent: didChangeContent)
     }

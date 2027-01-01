@@ -40,6 +40,25 @@ final class FakeAppPersistentMemory: AppPersistentMemoryProtocol {
     func setContentSyncCursor(_ newValue: String) {
         contentSyncCursorValue = newValue
     }
+
+    var hasRefreshedSoundAuthorsValue = false
+    var lastSoundAuthorsRefreshAttemptValue: Date?
+
+    func hasRefreshedSoundAuthors() -> Bool {
+        hasRefreshedSoundAuthorsValue
+    }
+
+    func hasRefreshedSoundAuthors(_ newValue: Bool) {
+        hasRefreshedSoundAuthorsValue = newValue
+    }
+
+    func lastSoundAuthorsRefreshAttempt() -> Date? {
+        lastSoundAuthorsRefreshAttemptValue
+    }
+
+    func lastSoundAuthorsRefreshAttempt(_ date: Date) {
+        lastSoundAuthorsRefreshAttemptValue = date
+    }
     
     private var internalRecentSearches: [String] = []
 

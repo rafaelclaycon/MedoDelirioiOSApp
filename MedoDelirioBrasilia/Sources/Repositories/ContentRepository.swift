@@ -13,7 +13,7 @@ protocol ContentRepositoryProtocol {
     func favorites(_ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent]
     func songs(_ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent]
 
-    /// Returns content by a given Author.
+    /// Returns content by a given Author, including sounds they share with others.
     func content(by authorId: String, _ allowSensitive: Bool, _ sortOrder: SoundSortOption) throws -> [AnyEquatableMedoContent]
     /// Returns content for a given UserFolder.
     func content(in folderId: String, _ allowSensitive: Bool, _ sortOrder: FolderSoundSortOption) throws -> [AnyEquatableMedoContent]
@@ -101,7 +101,9 @@ final class ContentRepository: ContentRepositoryProtocol {
             loadAllContent()
         }
         guard let allContent, allContent.count > 0 else { return [] }
-        var content = allContent.filter { $0.authorId == authorId }
+        var content = allContent.filter { item in
+            item.authorId == authorId || item.authors.contains { $0.id == authorId }
+        }
         if !allowSensitive {
             content = content.filter { !$0.isOffensive }
         }

@@ -14,6 +14,7 @@ private enum SoundColumns {
     static let id = Expression<String>("id")
     static let title = Expression<String>("title")
     static let authorId = Expression<String>("authorId")
+    static let authorIds = Expression<String?>("authorIds")
     static let description = Expression<String>("description")
     static let filename = Expression<String>("filename")
     static let dateAdded = Expression<String?>("dateAdded")
@@ -36,8 +37,6 @@ extension LocalDatabase {
     func sounds(
         allowSensitive: Bool
     ) throws -> [Sound] {
-        var queriedSounds = [Sound]()
-
         let authorId = Expression<String>("authorId")
         let authorTableId = Expression<String>("id")
         let authorName = Expression<String>("name")
@@ -51,16 +50,10 @@ extension LocalDatabase {
             query = query.filter(isOffensive == false)
         }
 
-        let rows = try db.prepareRowIterator(query)
-        while let row = try rows.failableNext() {
-            queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
-        }
-        return queriedSounds
+        return try sounds(from: query)
     }
 
     func sound(withId soundId: String) throws -> Sound? {
-        var queriedSounds = [Sound]()
-
         let authorId = Expression<String>("authorId")
         let authorTableId = Expression<String>("id")
         let authorName = Expression<String>("name")
@@ -71,16 +64,10 @@ extension LocalDatabase {
             .join(author, on: soundTable[authorId] == author[authorTableId])
             .filter(soundTable[id] == soundId)
 
-        let rows = try db.prepareRowIterator(query)
-        while let row = try rows.failableNext() {
-            queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
-        }
-        return queriedSounds.first
+        return try sounds(from: query).first
     }
 
     func sounds(withIds soundIds: [String]) throws -> [Sound] {
-        var queriedSounds = [String: Sound]()
-
         let authorId = Expression<String>("authorId")
         let authorTableId = Expression<String>("id")
         let authorName = Expression<String>("name")
@@ -91,9 +78,8 @@ extension LocalDatabase {
             .join(author, on: soundTable[authorId] == author[authorTableId])
             .filter(soundIds.contains(soundTable[id]))
 
-        let rows = try db.prepareRowIterator(query)
-        while let row = try rows.failableNext() {
-            let sound = try sound(from: row, authorName: row[author[authorName]])
+        var queriedSounds = [String: Sound]()
+        for sound in try sounds(from: query) {
             queriedSounds[sound.id] = sound
         }
 
@@ -111,8 +97,6 @@ extension LocalDatabase {
         forAuthor authorId: String,
         isSensitiveContentAllowed: Bool
     ) throws -> [Sound] {
-        var queriedSounds = [Sound]()
-
         let soundAuthorId = Expression<String>("authorId")
         let authorTableId = Expression<String>("id")
         let authorName = Expression<String>("name")
@@ -127,11 +111,7 @@ extension LocalDatabase {
             query = query.filter(isOffensive == false)
         }
 
-        let rows = try db.prepareRowIterator(query)
-        while let row = try rows.failableNext() {
-            queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
-        }
-        return queriedSounds
+        return try sounds(from: query)
     }
 
 //    func update(sound updatedSound: Sound) throws {
@@ -144,15 +124,43 @@ extension LocalDatabase {
     func update(sound updatedSound: Sound) throws {
         let id = Expression<String>("id")
         let query = soundTable.filter(id == updatedSound.id)
-        let updateQuery = query.update(
+        var setters = [
             Expression<String>("title") <- updatedSound.title,
             Expression<String>("authorId") <- updatedSound.authorId,
             Expression<String>("description") <- updatedSound.description,
             Expression<Double>("duration") <- updatedSound.duration,
             Expression<Bool>("isOffensive") <- updatedSound.isOffensive
-        )
+        ]
+        // Nil means the server didn't send the list, not that there are no co-authors.
+        if let authorIds = updatedSound.authorIds {
+            setters.append(SoundColumns.authorIds <- try storedText(forAuthorIds: authorIds))
+        }
 
-        try db.run(updateQuery)
+        try db.run(query.update(setters))
+    }
+
+    func update(authorIds: [String], onSoundId soundId: String) throws {
+        let query = soundTable.filter(SoundColumns.id == soundId)
+        try db.run(query.update(SoundColumns.authorIds <- try storedText(forAuthorIds: authorIds)))
+    }
+
+    /// How many sounds each author has, as primary or co-author. Leaves out sounds whose
+    /// primary author isn't on this device, which aren't shown anywhere.
+    func soundCountsByAuthor() throws -> [String: Int] {
+        let authorId = Expression<String>("id")
+        let localAuthorIds = Set(try db.prepareRowIterator(author.select(authorId)).map { $0[authorId] })
+
+        var counts = [String: Int]()
+        let rows = try db.prepareRowIterator(soundTable.select(SoundColumns.authorId, SoundColumns.authorIds))
+        while let row = try rows.failableNext() {
+            let primary = row[SoundColumns.authorId]
+            guard localAuthorIds.contains(primary) else { continue }
+            let list = authorIds(fromStoredText: row[SoundColumns.authorIds])
+            for id in Sound.allAuthorIds(primary: primary, list: list) {
+                counts[id, default: 0] += 1
+            }
+        }
+        return counts
     }
 
     func delete(soundId: String) throws {
@@ -189,10 +197,7 @@ extension LocalDatabase {
             query = query.filter(soundTable[isOffensive] == false)
         }
 
-        if let row = try db.pluck(query) {
-            return try sound(from: row, authorName: row[author[authorName]])
-        }
-        return nil
+        return try sounds(from: query).first
     }
 
     func contentExists(withId contentId: String) throws -> Bool {
@@ -213,8 +218,6 @@ extension LocalDatabase {
 extension LocalDatabase {
 
     func sounds(matchingDescription searchText: String) throws -> [Sound] {
-        var queriedSounds = [Sound]()
-
         let authorId = Expression<String>("authorId")
         let authorTableId = Expression<String>("id")
         let authorName = Expression<String>("name")
@@ -225,16 +228,45 @@ extension LocalDatabase {
             .join(author, on: soundTable[authorId] == author[authorTableId])
             .filter(soundTable[description].like("%\(searchText)%"))
 
-        let rows = try db.prepareRowIterator(query)
-        while let row = try rows.failableNext() {
-            queriedSounds.append(try sound(from: row, authorName: row[author[authorName]]))
-        }
-
-        return queriedSounds
+        return try sounds(from: query)
     }
 }
 
 private extension LocalDatabase {
+
+    /// Runs a query that selects every sound column plus the primary author's name.
+    func sounds(from query: Table) throws -> [Sound] {
+        let authorName = Expression<String>("name")
+        var queriedSounds = [Sound]()
+        // Read once, and only if some sound has more than one author.
+        var namesById: [String: String]?
+
+        let rows = try db.prepareRowIterator(query)
+        while let row = try rows.failableNext() {
+            var sound = try sound(from: row, authorName: row[author[authorName]])
+            let coAuthorIds = sound.allAuthorIds.dropFirst()
+            if !coAuthorIds.isEmpty {
+                let names = try namesById ?? authorNamesById()
+                namesById = names
+                sound.coAuthors = coAuthorIds.compactMap { id in
+                    names[id].map { ContentAuthor(id: id, name: $0) }
+                }
+            }
+            queriedSounds.append(sound)
+        }
+        return queriedSounds
+    }
+
+    func authorNamesById() throws -> [String: String] {
+        let id = Expression<String>("id")
+        let name = Expression<String>("name")
+        var names = [String: String]()
+        let rows = try db.prepareRowIterator(author.select(id, name))
+        while let row = try rows.failableNext() {
+            names[row[id]] = row[name]
+        }
+        return names
+    }
 
     func sound(from row: Row, authorName: String) throws -> Sound {
         Sound(
@@ -242,6 +274,7 @@ private extension LocalDatabase {
             title: row[SoundColumns.title],
             authorId: row[SoundColumns.authorId],
             authorName: authorName,
+            authorIds: authorIds(fromStoredText: row[SoundColumns.authorIds]),
             description: row[SoundColumns.description],
             filename: row[SoundColumns.filename],
             dateAdded: parseLocalDatabaseDate(row[SoundColumns.dateAdded]),
@@ -251,4 +284,13 @@ private extension LocalDatabase {
         )
     }
 
+    /// The same JSON text SQLite.swift's encoder writes for a list in `insert(sound:)`.
+    func storedText(forAuthorIds authorIds: [String]) throws -> String {
+        String(decoding: try JSONEncoder().encode(authorIds), as: UTF8.self)
+    }
+
+    func authorIds(fromStoredText text: String?) -> [String]? {
+        guard let text else { return nil }
+        return try? JSONDecoder().decode([String].self, from: Data(text.utf8))
+    }
 }

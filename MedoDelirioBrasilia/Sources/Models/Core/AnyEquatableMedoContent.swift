@@ -61,6 +61,14 @@ struct AnyEquatableMedoContent: MedoContentProtocol, Equatable, Identifiable {
         base.authorId
     }
 
+    var authors: [ContentAuthor] {
+        base.authors
+    }
+
+    var colorSeed: String {
+        base.colorSeed
+    }
+
     var isOffensive: Bool {
         base.isOffensive
     }

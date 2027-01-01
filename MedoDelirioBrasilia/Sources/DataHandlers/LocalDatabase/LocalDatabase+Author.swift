@@ -23,13 +23,12 @@ extension LocalDatabase {
     
     func allAuthors() throws -> [Author] {
         var queriedAuthors = [Author]()
-        let author_id = Expression<String>("authorId")
+        let soundCounts = try soundCountsByAuthor()
 
         let rows = try db.prepareRowIterator(author)
         while let queriedAuthor = try rows.failableNext() {
             var author: Author = try queriedAuthor.decode()
-            let soundsCount = try db.scalar(soundTable.filter(author_id == author.id).count)
-            author.soundCount = soundsCount
+            author.soundCount = soundCounts[author.id] ?? 0
             queriedAuthors.append(author)
         }
         return queriedAuthors

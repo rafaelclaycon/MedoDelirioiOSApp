@@ -70,8 +70,10 @@ struct ContentDetailView: View {
                         type: viewModel.content.type,
                         title: viewModel.content.title,
                         authorName: viewModel.content.subtitle,
-                        authorCanNavigate: (viewModel.content.authorId != viewModel.authorId) && (viewModel.content.type == .sound),
+                        authorCanNavigate: viewModel.canOpenAuthor,
+                        authorsToChooseFrom: viewModel.authorsToChooseFrom,
                         authorSelectedAction: { viewModel.onAuthorSelected() },
+                        authorChosenAction: { viewModel.onAuthorSelected(withId: $0.id) },
                         editAuthorSelectedAction: {
                             Task {
                                 await viewModel.onEditAuthorSelected()
@@ -143,7 +145,10 @@ extension ContentDetailView {
         let title: String
         let authorName: String
         let authorCanNavigate: Bool
+        /// With any, tapping the names shows a menu of these instead of running `authorSelectedAction`.
+        let authorsToChooseFrom: [ContentAuthor]
         let authorSelectedAction: () -> Void
+        let authorChosenAction: (ContentAuthor) -> Void
         let editAuthorSelectedAction: () -> Void
 
         @Environment(\.colorScheme) var colorScheme
@@ -153,20 +158,28 @@ extension ContentDetailView {
                 TitleText(title)
                     .font(.title2)
 
-                Button {
-                    authorSelectedAction()
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(authorName)
-                        if authorCanNavigate {
-                            Image(systemName: "chevron.right")
+                Group {
+                    if authorsToChooseFrom.isEmpty {
+                        Button {
+                            authorSelectedAction()
+                        } label: {
+                            AuthorNameLabel(name: authorName, symbol: authorCanNavigate ? "chevron.right" : nil)
+                        }
+                        .disabled(!authorCanNavigate)
+                    } else {
+                        Menu {
+                            ForEach(authorsToChooseFrom) { author in
+                                Button(author.name, systemImage: "person") {
+                                    authorChosenAction(author)
+                                }
+                            }
+                        } label: {
+                            AuthorNameLabel(name: authorName, symbol: "chevron.up.chevron.down")
                         }
                     }
-                    .foregroundColor(.gray)
                 }
                 .padding(.top, 5)
                 .padding(.bottom)
-                .disabled(!authorCanNavigate)
 
                 if type == .sound {
                     GlassButton(
@@ -177,6 +190,23 @@ extension ContentDetailView {
                     )
                 }
             }
+        }
+    }
+
+    private struct AuthorNameLabel: View {
+
+        let name: String
+        let symbol: String?
+
+        var body: some View {
+            HStack(spacing: 8) {
+                Text(name)
+                    .multilineTextAlignment(.leading)
+                if let symbol {
+                    Image(systemName: symbol)
+                }
+            }
+            .foregroundColor(.gray)
         }
     }
 }
