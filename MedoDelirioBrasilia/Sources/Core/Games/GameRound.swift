@@ -57,7 +57,8 @@ enum GameRoundFactory {
 
     /// A round per author with sounds, up to `count`, each with one of their sounds,
     /// never repeating an author as the answer. The wrong options are other authors
-    /// with sounds, so they're plausible. Empty when fewer than four authors have sounds.
+    /// with sounds, so they're plausible. Skips sounds with more than one author, since a
+    /// co-author could come up as a wrong option. Empty when fewer than four authors have sounds.
     static func voiceRounds(
         sounds: [Sound],
         authors: [Author],
@@ -66,7 +67,9 @@ enum GameRoundFactory {
     ) -> [GameRound] {
         let authorsByID = Dictionary(unique(authors).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let usable = sounds.filter {
-            authorsByID[$0.authorId] != nil && ($0.duration == 0 || $0.duration >= minimumSoundDuration)
+            authorsByID[$0.authorId] != nil
+                && $0.allAuthorIds.count == 1
+                && ($0.duration == 0 || $0.duration >= minimumSoundDuration)
         }
         let soundsByAuthor = Dictionary(grouping: usable, by: \.authorId)
         // Sorted first so a seeded generator gives the same game every time.
