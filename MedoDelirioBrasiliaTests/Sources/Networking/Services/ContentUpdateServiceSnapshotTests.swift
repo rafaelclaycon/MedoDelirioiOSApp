@@ -63,6 +63,7 @@ struct ContentUpdateServiceSnapshotTests {
 
     @Test
     func update_afterASnapshotSync_shouldContinueFromTheCursorWithoutASnapshot() async {
+        appMemory.hasRefreshedSoundAuthorsValue = true
         appMemory.contentSyncCursorValue = Self.cursor
 
         await service.update()
@@ -73,6 +74,7 @@ struct ContentUpdateServiceSnapshotTests {
 
     @Test
     func update_withAStoredEventNewerThanTheCursor_shouldContinueFromTheEvent() async {
+        appMemory.hasRefreshedSoundAuthorsValue = true
         appMemory.contentSyncCursorValue = "2026-12-01T10:00:00Z"
         localDatabase.localUpdates = [
             UpdateEvent(contentId: "SOUND", dateTime: "2026-12-05T10:00:00Z", mediaType: .sound, eventType: .created, didSucceed: true)
@@ -86,6 +88,7 @@ struct ContentUpdateServiceSnapshotTests {
 
     @Test
     func update_withStoredEventsAndNoCursor_shouldNotFetchTheSnapshot() async {
+        appMemory.hasRefreshedSoundAuthorsValue = true
         localDatabase.localUpdates = [
             UpdateEvent(contentId: "SOUND", dateTime: "2026-12-05T10:00:00Z", mediaType: .sound, eventType: .created, didSucceed: true)
         ]

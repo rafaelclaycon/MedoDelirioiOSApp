@@ -18,6 +18,13 @@ protocol AppPersistentMemoryProtocol {
     func contentSyncCursor() -> String?
     func setContentSyncCursor(_ newValue: String)
 
+    /// Whether the sounds on this device got their `authorIds` from the server's snapshot, a
+    /// one-time job for installs from before sounds could have more than one author.
+    func hasRefreshedSoundAuthors() -> Bool
+    func hasRefreshedSoundAuthors(_ newValue: Bool)
+    func lastSoundAuthorsRefreshAttempt() -> Date?
+    func lastSoundAuthorsRefreshAttempt(_ date: Date)
+
     func folderResearchHashes() -> [String: String]?
     func folderResearchHashes(_ foldersHashes: [String: String])
 
@@ -386,6 +393,22 @@ extension AppPersistentMemory {
 
     func setContentSyncCursor(_ newValue: String) {
         userDefaults.set(newValue, forKey: "contentSyncCursor")
+    }
+
+    func hasRefreshedSoundAuthors() -> Bool {
+        userDefaults.bool(forKey: "hasRefreshedSoundAuthors")
+    }
+
+    func hasRefreshedSoundAuthors(_ newValue: Bool) {
+        userDefaults.set(newValue, forKey: "hasRefreshedSoundAuthors")
+    }
+
+    func lastSoundAuthorsRefreshAttempt() -> Date? {
+        userDefaults.object(forKey: "lastSoundAuthorsRefreshAttempt") as? Date
+    }
+
+    func lastSoundAuthorsRefreshAttempt(_ date: Date) {
+        userDefaults.set(date, forKey: "lastSoundAuthorsRefreshAttempt")
     }
 
     func folderResearchHashes(_ foldersHashes: [String: String]) {
